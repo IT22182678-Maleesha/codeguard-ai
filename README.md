@@ -19,6 +19,8 @@ Code review tools can surface issues early, but AI findings need clear provenanc
 
 Opt-in AI review, GitHub integration, teams, report export and deployment automation are still being developed; see [progress](docs/PROGRESS.md).
 
+The GitHub Actions CI workflow validates the Prisma schema and migrations, runs type, lint, build and test checks against PostgreSQL and Redis services, and checks the Compose configuration.
+
 ## Technology
 
 React, TypeScript, Vite, Tailwind, Express, Prisma, PostgreSQL, Redis/BullMQ, FastAPI, ESLint, Bandit, Semgrep, Docker Compose and GitHub Actions.

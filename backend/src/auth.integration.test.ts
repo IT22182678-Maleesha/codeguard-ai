@@ -3,12 +3,14 @@ import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { app } from "./app.js";
 import { prisma } from "./db.js";
-import { hashToken } from "./security/tokens.js";
+import { createAccessToken, hashToken } from "./security/tokens.js";
 
 const describeDatabase = process.env.TEST_DATABASE_URL ? describe : describe.skip;
 const email = `auth-${crypto.randomUUID()}@example.test`;
 const password = "CorrectHorseBatteryStaple42!";
 let userId: string | undefined;
+let reviewOwnerId: string | undefined;
+let foreignUserId: string | undefined;
 
 function cookieHeader(response: request.Response): string {
   const cookie = response.headers["set-cookie"]?.[0];
@@ -18,6 +20,11 @@ function cookieHeader(response: request.Response): string {
 
 describeDatabase("database-backed authentication", () => {
   afterAll(async () => {
+    if (userId) await prisma.codeReview.deleteMany({ where: { userId } });
+    if (reviewOwnerId) await prisma.codeReview.deleteMany({ where: { userId: reviewOwnerId } });
+    if (foreignUserId) await prisma.codeReview.deleteMany({ where: { userId: foreignUserId } });
+    if (foreignUserId) await prisma.user.delete({ where: { id: foreignUserId } });
+    if (reviewOwnerId) await prisma.user.delete({ where: { id: reviewOwnerId } });
     if (userId) await prisma.user.delete({ where: { id: userId } });
     await prisma.$disconnect();
   });
@@ -81,5 +88,24 @@ describeDatabase("database-backed authentication", () => {
     expect(await prisma.refreshSession.count({ where: { userId, revokedAt: null } })).toBe(0);
     expect((await request(app).post("/api/v1/auth/login").send({ email, password })).status).toBe(401);
     expect((await request(app).post("/api/v1/auth/login").send({ email, password: "AnotherSecurePassword42!" })).status).toBe(200);
+  });
+
+  it("keeps review history and review details scoped to the owning account", async () => {
+    const owner = await prisma.user.create({ data: { email: `review-owner-${crypto.randomUUID()}@example.test`, passwordHash: "test-only", displayName: "Review Owner" } });
+    reviewOwnerId = owner.id;
+    const ownerSession = await prisma.refreshSession.create({ data: { userId: owner.id, tokenHash: randomBytes(32).toString("hex"), expiresAt: new Date(Date.now() + 60_000) } });
+    const ownerToken = await createAccessToken(owner.id, ownerSession.id);
+    const ownReview = await prisma.codeReview.create({ data: { userId: reviewOwnerId, title: "private.ts", status: "COMPLETED", language: "typescript" } });
+    const foreignEmail = `other-${crypto.randomUUID()}@example.test`;
+    const foreignUser = await prisma.user.create({ data: { email: foreignEmail, passwordHash: "test-only", displayName: "Other Developer" } });
+    foreignUserId = foreignUser.id;
+    const foreignSession = await prisma.refreshSession.create({ data: { userId: foreignUser.id, tokenHash: randomBytes(32).toString("hex"), expiresAt: new Date(Date.now() + 60_000) } });
+    const foreignToken = await createAccessToken(foreignUser.id, foreignSession.id);
+
+    const ownList = await request(app).get("/api/v1/analysis").set("Authorization", `Bearer ${ownerToken}`);
+    expect(ownList.body.data.reviews.map((review: { id: string }) => review.id)).toContain(ownReview.id);
+    const foreignList = await request(app).get("/api/v1/analysis").set("Authorization", `Bearer ${foreignToken}`);
+    expect(foreignList.body.data.reviews).toEqual([]);
+    expect((await request(app).get(`/api/v1/analysis/${ownReview.id}`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
   });
 });

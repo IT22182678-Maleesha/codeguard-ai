@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: codeguard_test
+          POSTGRES_USER: codeguard
+          POSTGRES_PASSWORD: codeguard-local-test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U codeguard -d codeguard_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://codeguard:codeguard-local-test@localhost:5432/codeguard_test?schema=public
+      TEST_DATABASE_URL: postgresql://codeguard:codeguard-local-test@localhost:5432/codeguard_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      NODE_ENV: test
+      FRONTEND_URL: http://localhost:5173
+      JWT_ACCESS_SECRET: ci-only-access-secret-01234567890123456789
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-01234567890123456789
+      INTERNAL_SERVICE_TOKEN: ci-only-internal-service-token-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@11.21.3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/requirements.txt
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Build native and Prisma install artifacts
+        run: npm rebuild prisma @prisma/engines esbuild bcrypt
+      - name: Install Python dependencies
+        run: python -m pip install -r ai-service/requirements.txt
+      - name: Validate Prisma schema and apply migrations
+        run: npm run db:validate && npm run db:generate && npm run db:deploy
+      - name: Typecheck, lint and build
+        run: npm run typecheck && npm run lint && npm run build
+      - name: Test application workspaces
+        run: npm test
+      - name: Test analysis service
+        run: python -m pytest -q ai-service/tests
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.example config -q

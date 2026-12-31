@@ -72,13 +72,15 @@ Updated: 2026-12-31
 - `npm run db:validate` and `npm run db:generate` passed against the temporary PostgreSQL configuration.
 - `docker compose --env-file .env.example config` previously passed. No Redis or Docker daemon is available, so queued processing, Redis connectivity and end-to-end worker execution remain unverified.
 - `npm audit --omit=dev --audit-level=high` exits nonzero with four high findings in Prisma's transitive CLI/config dependency graph; npm's forced fix would downgrade Prisma to 6.19.3.
+- Added GitHub Actions CI with PostgreSQL 17 and Redis services, migrations, JS/Python tests, static checks, build and Compose configuration validation. CI has not yet run on GitHub.
+- Added database integration coverage that verifies review lists and detail endpoints do not expose another user's reviews. Backend tests now pass: 12.
 
 ## Remaining work and blockers
 
 - Start the Docker Compose graph and verify PostgreSQL 17, Redis, Mailpit and container health once Docker Desktop is available.
 - Verify Docker/Redis-backed analysis processing, add end-to-end worker coverage, and consider Semgrep alongside current ESLint/Bandit analyzers.
 - Complete workspace authorization, GitHub OAuth/webhooks, team collaboration, notifications, report exports and consented AI analysis.
-- Add CI and broader end-to-end/security tests. OAuth/OpenAI/SMTP production credentials are not configured.
+- Run the new CI workflow on GitHub and add end-to-end/security tests. OAuth/OpenAI/SMTP production credentials are not configured.
 
 ## Next actionable checkpoint
 
