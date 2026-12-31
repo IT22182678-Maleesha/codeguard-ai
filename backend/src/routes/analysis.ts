@@ -4,16 +4,22 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { getAnalysisQueue } from "../analysis/queue.js";
+import { env } from "../config/env.js";
 
 const requestSchema = z.object({
   filePath: z.string().min(1).max(120).regex(/^[A-Za-z0-9_.-]+$/),
   language: z.enum(["javascript", "typescript", "python"]),
   sourceCode: z.string().min(1).max(100_000),
+  consentedAI: z.boolean().default(false),
 });
 
 const submissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
 export const analysisRouter = Router();
 analysisRouter.use(requireAuth);
+
+analysisRouter.get("/capabilities", (_request, response) => {
+  response.json({ data: { aiReviewAvailable: Boolean(env.OPENAI_API_KEY) } });
+});
 
 analysisRouter.get("/", async (request, response) => {
   try {
@@ -35,6 +41,10 @@ analysisRouter.post("/", submissionLimiter, async (request, response) => {
     response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Provide a supported file name, language, and source under 100 KB." } });
     return;
   }
+  if (input.data.consentedAI && !env.OPENAI_API_KEY) {
+    response.status(503).json({ error: { code: "AI_REVIEW_UNAVAILABLE", message: "Optional AI review is not configured. Local static analysis remains available." } });
+    return;
+  }
 
   const lineCount = input.data.sourceCode.split("\n").length;
   try {
@@ -44,7 +54,8 @@ analysisRouter.post("/", submissionLimiter, async (request, response) => {
         title: input.data.filePath,
         status: "QUEUED",
         language: input.data.language,
-        consentedAI: false,
+        consentedAI: input.data.consentedAI,
+        consentedAIAt: input.data.consentedAI ? new Date() : null,
         files: { create: { path: input.data.filePath, language: input.data.language, sourceCode: input.data.sourceCode, lineCount } },
         job: { create: { status: "QUEUED" } },
       },
@@ -57,6 +68,7 @@ analysisRouter.post("/", submissionLimiter, async (request, response) => {
         filePath: input.data.filePath,
         language: input.data.language,
         sourceCode: input.data.sourceCode,
+        consentedAI: input.data.consentedAI,
       }, { jobId: review.id });
     } catch {
       await prisma.$transaction([

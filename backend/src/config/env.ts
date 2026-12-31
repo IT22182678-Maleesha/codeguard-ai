@@ -12,6 +12,8 @@ const schema = z.object({
   REDIS_URL: z.url().default("redis://localhost:6379"),
   AI_SERVICE_URL: z.url().default("http://localhost:8000"),
   INTERNAL_SERVICE_TOKEN: z.string().min(32).optional(),
+  OPENAI_API_KEY: z.string().default(""),
+  OPENAI_MODEL: z.string().default("gpt-4.1-mini"),
   JWT_ACCESS_SECRET: z.string().min(32).optional(),
   JWT_REFRESH_SECRET: z.string().min(32).optional(),
   EMAIL_VERIFICATION_REQUIRED: z.enum(["true", "false"]).optional(),

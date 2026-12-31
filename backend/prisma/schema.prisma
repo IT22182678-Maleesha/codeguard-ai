@@ -144,6 +144,10 @@ model CodeReview {
   status       ReviewStatus  @default(PENDING)
   language     String
   consentedAI  Boolean       @default(false)
+  consentedAIAt DateTime?
+  aiStatus     String        @default("NOT_REQUESTED")
+  aiSummary    String?
+  aiRecommendations String[] @default([])
   createdAt    DateTime      @default(now())
   completedAt  DateTime?
   user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)

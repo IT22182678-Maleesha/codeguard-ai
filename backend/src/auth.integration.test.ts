@@ -102,6 +102,14 @@ describeDatabase("database-backed authentication", () => {
     const foreignSession = await prisma.refreshSession.create({ data: { userId: foreignUser.id, tokenHash: randomBytes(32).toString("hex"), expiresAt: new Date(Date.now() + 60_000) } });
     const foreignToken = await createAccessToken(foreignUser.id, foreignSession.id);
 
+    const capabilities = await request(app).get("/api/v1/analysis/capabilities").set("Authorization", `Bearer ${ownerToken}`);
+    expect(capabilities.body.data.aiReviewAvailable).toBe(Boolean(process.env.OPENAI_API_KEY));
+    if (!process.env.OPENAI_API_KEY) {
+      const unavailable = await request(app).post("/api/v1/analysis").set("Authorization", `Bearer ${ownerToken}`).send({ filePath: "private.ts", language: "typescript", sourceCode: "const x = 1;", consentedAI: true });
+      expect(unavailable.status).toBe(503);
+      expect(unavailable.body.error.code).toBe("AI_REVIEW_UNAVAILABLE");
+    }
+
     const ownList = await request(app).get("/api/v1/analysis").set("Authorization", `Bearer ${ownerToken}`);
     expect(ownList.body.data.reviews.map((review: { id: string }) => review.id)).toContain(ownReview.id);
     const foreignList = await request(app).get("/api/v1/analysis").set("Authorization", `Bearer ${foreignToken}`);

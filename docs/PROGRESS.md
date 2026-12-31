@@ -76,13 +76,27 @@ Updated: 2026-12-31
 - Added GitHub Actions CI with PostgreSQL 17 and Redis services, migrations, JS/Python tests, static checks, build and Compose configuration validation. CI has not yet run on GitHub.
 - Added database integration coverage that verifies review lists and detail endpoints do not expose another user's reviews. Backend tests now pass: 12.
 
+## Phase 5 — AI review and quality results
+
+### Implemented
+
+- Added a per-review consent timestamp and persisted AI review status, summary and recommendations.
+- Added a capability endpoint and an unchecked-by-default consent control. The worker calls the configured OpenAI Responses API only when that review is explicitly opted in; provider failures do not discard local static findings or quality scores.
+- Uses a strict structured output schema and disables response storage for the provider call.
+
+### Validation
+
+- Schema migration `20261231100852_add_ai_review_consent` applied successfully to the temporary local PostgreSQL database.
+- Integration coverage checks that the capability endpoint matches configured key availability and that an opt-in request is rejected safely when no key exists.
+- No OpenAI API key is configured, so a live provider request and result display from a real model remain unverified. Local static analysis stays available without a key.
+
 ## Remaining work and blockers
 
 - Start the Docker Compose graph and verify PostgreSQL 17, Redis, Mailpit and container health once Docker Desktop is available.
 - Verify Docker/Redis-backed analysis processing, add end-to-end worker coverage, and consider Semgrep alongside current ESLint/Bandit analyzers.
-- Complete workspace authorization, GitHub OAuth/webhooks, team collaboration, notifications, report exports and consented AI analysis.
-- Run the new CI workflow on GitHub and add end-to-end/security tests. OAuth/OpenAI/SMTP production credentials are not configured.
+- Complete GitHub OAuth/webhooks, team collaboration, notifications and report exports.
+- Run the new CI workflow on GitHub and add end-to-end/security tests. GitHub/OpenAI/SMTP production credentials are not configured.
 
 ## Next actionable checkpoint
 
-Add consented AI provider integration behind explicit per-review approval after safe provider configuration is available. Verify Redis-backed worker processing once Redis is available.
+Implement GitHub App/OAuth repository linking and secure webhook ingestion. Verify AI and Redis-backed worker execution when credentials and Docker services are available.

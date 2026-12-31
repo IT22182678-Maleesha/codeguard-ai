@@ -3,6 +3,7 @@ import { Worker, type Job } from "bullmq";
 import { prisma } from "../db.js";
 import { analysisRedisConnection, analysisQueueName } from "../analysis/queue.js";
 import { analyzeSource, calculateQualityScore, type Finding } from "../analysis/analyzer.js";
+import { generateAIReview } from "../analysis/ai-review.js";
 
 interface AnalysisJobData {
   reviewId: string;
@@ -10,6 +11,7 @@ interface AnalysisJobData {
   filePath: string;
   language: "javascript" | "typescript" | "python";
   sourceCode: string;
+  consentedAI: boolean;
 }
 
 function fingerprint(reviewId: string, finding: Finding): string {
@@ -27,6 +29,16 @@ async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> {
   await job.updateProgress(80);
   const lineCount = data.sourceCode.split("\n").length;
   const quality = calculateQualityScore(findings, lineCount);
+  let aiReview: { summary: string; recommendations: string[] } | null = null;
+  let aiStatus = data.consentedAI ? "FAILED" : "NOT_REQUESTED";
+  if (data.consentedAI) {
+    try {
+      aiReview = await generateAIReview({ language: data.language, sourceCode: data.sourceCode, findings: findings.map(({ title, severity, description, startLine }) => ({ title, severity, description, startLine })) });
+      aiStatus = "COMPLETED";
+    } catch (error) {
+      console.error(JSON.stringify({ event: "ai_review_failed", reviewId: data.reviewId, errorName: error instanceof Error ? error.name : "UnknownError" }));
+    }
+  }
   await prisma.$transaction(async (tx) => {
     await tx.issue.deleteMany({ where: { reviewId: data.reviewId } });
     if (findings.length) {
@@ -53,7 +65,7 @@ async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> {
       update: quality,
     });
     await tx.analysisJob.update({ where: { reviewId: data.reviewId }, data: { status: "COMPLETED", progress: 100, finishedAt: new Date(), errorCode: null } });
-    await tx.codeReview.update({ where: { id: data.reviewId }, data: { status: "COMPLETED", completedAt: new Date() } });
+    await tx.codeReview.update({ where: { id: data.reviewId }, data: { status: "COMPLETED", completedAt: new Date(), aiStatus, aiSummary: aiReview?.summary ?? null, aiRecommendations: aiReview?.recommendations ?? [] } });
   });
   await job.updateProgress(100);
 }
