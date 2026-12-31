@@ -24,9 +24,9 @@ export async function generateAIReview(input: {
   language: string;
   sourceCode: string;
   findings: { title: string; severity: string; description: string; startLine: number }[];
-}): Promise<AIReview> {
-  if (!env.OPENAI_API_KEY) throw new Error("AI provider is not configured");
-  const client = new OpenAI({ apiKey: env.OPENAI_API_KEY, timeout: 20_000, maxRetries: 1 });
+}, clientOverride?: Pick<OpenAI, "responses">): Promise<AIReview> {
+  if (!clientOverride && !env.OPENAI_API_KEY) throw new Error("AI provider is not configured");
+  const client = clientOverride ?? new OpenAI({ apiKey: env.OPENAI_API_KEY!, timeout: 20_000, maxRetries: 1 });
   const response = await client.responses.parse({
     model: env.OPENAI_MODEL,
     store: false,
