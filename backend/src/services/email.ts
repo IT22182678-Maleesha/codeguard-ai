@@ -31,4 +31,5 @@ export const emailService = {
     const link = `${env.FRONTEND_URL}/reset-password?token=${encodeURIComponent(token)}`;
     return send(to, "Reset your CodeGuard AI password", "Use this link to choose a new password.", link);
   },
+  sendWorkspaceInvitation: (to: string, inviteUrl: string) => send(to, "CodeGuard AI workspace invitation", "You were invited to join a CodeGuard AI workspace. Sign in with this email address to accept the invitation.", inviteUrl),
 };

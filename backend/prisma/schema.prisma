@@ -60,6 +60,7 @@ model User {
   resetTokens     PasswordResetToken[]
   memberships     WorkspaceMember[]
   ownedWorkspaces Workspace[]     @relation("WorkspaceOwner")
+  createdInvitations WorkspaceInvitation[] @relation("WorkspaceInvitationCreator")
   reviews         CodeReview[]
   notifications   Notification[]
   githubIntegration GitHubIntegration?
@@ -131,6 +132,7 @@ model Workspace {
   updatedAt DateTime          @updatedAt
   owner     User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   members   WorkspaceMember[]
+  invitations WorkspaceInvitation[]
   repos     Repository[]
   @@index([ownerId, createdAt])
 }
@@ -144,6 +146,22 @@ model WorkspaceMember {
   user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([workspaceId, userId])
   @@index([userId, joinedAt])
+}
+
+model WorkspaceInvitation {
+  id          String     @id @default(cuid())
+  workspaceId String
+  email       String
+  tokenHash   String     @unique
+  role        MemberRole @default(MEMBER)
+  createdById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime   @default(now())
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy   User       @relation("WorkspaceInvitationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  @@index([workspaceId, email, expiresAt])
+  @@index([createdById, createdAt])
 }
 
 model Repository {

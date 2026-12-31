@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { api } from "../lib/api";
 import { useAuthStore } from "../store/auth";
@@ -41,10 +41,11 @@ export function LoginPage() {
   const user = useAuthStore((state) => state.user);
   const signIn = useAuthStore((state) => state.signIn);
   const navigate = useNavigate();
+  const location = useLocation();
   const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: "", password: "" } });
   if (user) return <Navigate to="/" replace />;
   return <AuthLayout title="Welcome back" subtitle="Sign in to continue to your code health workspace." footer={<>New to CodeGuard? <Link className="font-medium text-indigo-300 hover:text-indigo-200" to="/register">Create an account</Link></>}>
-    <form onSubmit={form.handleSubmit(async (values) => { setError(""); try { await signIn(values.email, values.password); navigate("/", { replace: true }); } catch (cause) { const status = (cause as { response?: { status?: number } }).response?.status; setError(status === 403 ? "Verify your email address before signing in. Request a new verification link if needed." : "Email or password is incorrect, or sign in is temporarily unavailable."); } })}>
+    <form onSubmit={form.handleSubmit(async (values) => { setError(""); try { await signIn(values.email, values.password); const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from; const destination = from?.pathname === "/workspaces/accept" ? `${from.pathname}${from.search?.startsWith("?") ? from.search : ""}` : "/"; navigate(destination, { replace: true }); } catch (cause) { const status = (cause as { response?: { status?: number } }).response?.status; setError(status === 403 ? "Verify your email address before signing in. Request a new verification link if needed." : "Email or password is incorrect, or sign in is temporarily unavailable."); } })}>
       <ErrorMessage message={error} />
       <Field label="Email address" type="email" autoComplete="email" placeholder="you@example.com" error={form.formState.errors.email?.message} {...form.register("email")} />
       <Field label="Password" type="password" autoComplete="current-password" placeholder="At least 12 characters" error={form.formState.errors.password?.message} {...form.register("password")} />

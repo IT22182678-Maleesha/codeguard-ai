@@ -18,6 +18,7 @@ const ReviewListPage = lazy(() => import("./pages/ReviewPages").then((module) =>
 const RepositoriesPage = lazy(() => import("./pages/Repositories").then((module) => ({ default: module.RepositoriesPage })));
 const IssuesPage = lazy(() => import("./pages/Issues").then((module) => ({ default: module.IssuesPage })));
 const WorkspacesPage = lazy(() => import("./pages/Workspaces").then((module) => ({ default: module.WorkspacesPage })));
+const WorkspaceInvitationAcceptPage = lazy(() => import("./pages/Workspaces").then((module) => ({ default: module.WorkspaceInvitationAcceptPage })));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
 const navigation = [
@@ -84,5 +85,5 @@ function ProtectedApp() {
 }
 
 export default function App() {
-  return <QueryClientProvider client={queryClient}><BrowserRouter><Suspense fallback={<div className="grid min-h-screen place-items-center bg-[#090c14] text-sm text-slate-500">Loading CodeGuard...</div>}><Routes><Route path="/login" element={<LoginPage />} /><Route path="/register" element={<RegisterPage />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/verify-email" element={<VerifyEmailPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="*" element={<ProtectedApp />} /></Routes></Suspense></BrowserRouter></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><BrowserRouter><Suspense fallback={<div className="grid min-h-screen place-items-center bg-[#090c14] text-sm text-slate-500">Loading CodeGuard...</div>}><Routes><Route path="/login" element={<LoginPage />} /><Route path="/register" element={<RegisterPage />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/verify-email" element={<VerifyEmailPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="/workspaces/accept" element={<WorkspaceInvitationAcceptPage />} /><Route path="*" element={<ProtectedApp />} /></Routes></Suspense></BrowserRouter></QueryClientProvider>;
 }

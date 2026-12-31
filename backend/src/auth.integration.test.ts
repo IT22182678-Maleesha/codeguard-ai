@@ -12,6 +12,7 @@ let userId: string | undefined;
 let reviewOwnerId: string | undefined;
 let foreignUserId: string | undefined;
 let workspaceId: string | undefined;
+let inviteeUserId: string | undefined;
 
 function cookieHeader(response: request.Response): string {
   const cookie = response.headers["set-cookie"]?.[0];
@@ -25,6 +26,7 @@ describeDatabase("database-backed authentication", () => {
     if (reviewOwnerId) await prisma.codeReview.deleteMany({ where: { userId: reviewOwnerId } });
     if (foreignUserId) await prisma.codeReview.deleteMany({ where: { userId: foreignUserId } });
     if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } });
+    if (inviteeUserId) await prisma.user.delete({ where: { id: inviteeUserId } });
     if (foreignUserId) await prisma.user.delete({ where: { id: foreignUserId } });
     if (reviewOwnerId) await prisma.user.delete({ where: { id: reviewOwnerId } });
     if (userId) await prisma.user.delete({ where: { id: userId } });
@@ -122,6 +124,32 @@ describeDatabase("database-backed authentication", () => {
     expect(renamedWorkspace.status).toBe(200);
     expect(renamedWorkspace.body.data.workspace.name).toBe("Secure review team");
     expect((await request(app).post("/api/v1/workspaces").set("Authorization", `Bearer ${ownerToken}`).send({ name: "x" })).status).toBe(400);
+    const inviteEmail = `invited-${crypto.randomUUID()}@example.test`;
+    expect((await request(app).post(`/api/v1/workspaces/${workspaceId}/invitations`).set("Authorization", `Bearer ${foreignToken}`).send({ email: inviteEmail })).status).toBe(404);
+    const sentInvitation = await request(app).post(`/api/v1/workspaces/${workspaceId}/invitations`).set("Authorization", `Bearer ${ownerToken}`).send({ email: inviteEmail, role: "VIEWER" });
+    expect(sentInvitation.status).toBe(201);
+    expect(sentInvitation.body.data.invitation).toMatchObject({ email: inviteEmail, role: "VIEWER" });
+    expect(sentInvitation.body.data.delivery).toBe("manual");
+    const inviteUrl = new URL(sentInvitation.body.data.inviteUrl as string);
+    const invitationToken = inviteUrl.searchParams.get("token");
+    expect(invitationToken).toBeTruthy();
+    const pendingInvitations = await request(app).get(`/api/v1/workspaces/${workspaceId}/invitations`).set("Authorization", `Bearer ${ownerToken}`);
+    expect(pendingInvitations.body.data.invitations).toEqual([expect.objectContaining({ email: inviteEmail, role: "VIEWER" })]);
+    expect((await request(app).get(`/api/v1/workspaces/${workspaceId}/invitations`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
+    expect((await request(app).post("/api/v1/workspaces/invitations/accept").set("Authorization", `Bearer ${ownerToken}`).send({ token: invitationToken })).status).toBe(403);
+    const invitee = await prisma.user.create({ data: { email: inviteEmail, passwordHash: "test-only", displayName: "Invited Reviewer" } });
+    inviteeUserId = invitee.id;
+    const inviteeSession = await prisma.refreshSession.create({ data: { userId: invitee.id, tokenHash: randomBytes(32).toString("hex"), expiresAt: new Date(Date.now() + 60_000) } });
+    const inviteeToken = await createAccessToken(invitee.id, inviteeSession.id);
+    const acceptedInvitation = await request(app).post("/api/v1/workspaces/invitations/accept").set("Authorization", `Bearer ${inviteeToken}`).send({ token: invitationToken });
+    expect(acceptedInvitation.status).toBe(201);
+    expect(acceptedInvitation.body.data.membership).toEqual({ workspaceId, role: "VIEWER" });
+    expect((await request(app).get(`/api/v1/workspaces/${workspaceId}`).set("Authorization", `Bearer ${inviteeToken}`)).status).toBe(200);
+    expect((await request(app).post("/api/v1/workspaces/invitations/accept").set("Authorization", `Bearer ${inviteeToken}`).send({ token: invitationToken })).status).toBe(409);
+    const revokedInvite = await request(app).post(`/api/v1/workspaces/${workspaceId}/invitations`).set("Authorization", `Bearer ${ownerToken}`).send({ email: `revoked-${crypto.randomUUID()}@example.test` });
+    const revokedId = revokedInvite.body.data.invitation.id as string;
+    expect((await request(app).delete(`/api/v1/workspaces/${workspaceId}/invitations/${revokedId}`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
+    expect((await request(app).delete(`/api/v1/workspaces/${workspaceId}/invitations/${revokedId}`).set("Authorization", `Bearer ${ownerToken}`)).status).toBe(204);
 
     const capabilities = await request(app).get("/api/v1/analysis/capabilities").set("Authorization", `Bearer ${ownerToken}`);
     expect(capabilities.body.data.aiReviewAvailable).toBe(Boolean(process.env.OPENAI_API_KEY));
