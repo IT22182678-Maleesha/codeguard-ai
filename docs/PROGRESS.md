@@ -23,7 +23,6 @@ Updated: 2026-12-31
 
 ### Remaining in Phase 1
 
-- Add service Dockerfiles and runtime health endpoints as service code is introduced.
 - Generate and validate an initial migration against PostgreSQL.
 - Add service Dockerfiles and runtime health endpoints as service code is introduced.
 
