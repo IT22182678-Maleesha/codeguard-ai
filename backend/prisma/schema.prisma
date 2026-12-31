@@ -77,6 +77,17 @@ model GitHubIntegration {
   user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+model GitHubWebhookDelivery {
+  id                     String   @id @default(cuid())
+  deliveryId             String   @unique
+  eventName              String
+  action                 String?
+  repositoryExternalId   String?
+  pullRequestNumber      Int?
+  receivedAt             DateTime @default(now())
+  @@index([repositoryExternalId, receivedAt])
+}
+
 model RefreshSession {
   id         String   @id @default(cuid())
   userId     String

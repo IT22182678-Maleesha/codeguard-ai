@@ -25,4 +25,10 @@ describe("authentication routes", () => {
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe("ORIGIN_REJECTED");
   });
+
+  it("reports that signed GitHub webhooks are unavailable until configured", async () => {
+    const response = await request(app).post("/api/v1/integrations/github/webhook").set("Content-Type", "application/json").send(Buffer.from("{}"));
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe("WEBHOOK_NOT_CONFIGURED");
+  });
 });

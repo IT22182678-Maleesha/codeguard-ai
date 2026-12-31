@@ -9,13 +9,14 @@ import { requireAuth } from "./middleware/require-auth.js";
 import { authRouter } from "./routes/auth.js";
 import { usersRouter } from "./routes/users.js";
 import { analysisRouter } from "./routes/analysis.js";
-import { githubRouter } from "./routes/github.js";
+import { githubRouter, githubWebhookHandler } from "./routes/github.js";
 
 export const app = express();
 app.disable("x-powered-by");
 app.use(helmet());
 app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
 app.use(cookieParser());
+app.post("/api/v1/integrations/github/webhook", express.raw({ type: "application/json", limit: "1mb" }), githubWebhookHandler);
 app.use(express.json({ limit: "256kb" }));
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/users", usersRouter);

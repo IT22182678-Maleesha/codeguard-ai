@@ -97,12 +97,14 @@ Updated: 2026-12-31
 - Added GitHub OAuth authorization-code flow with PKCE S256, signed short-lived state cookie and callback state verification.
 - Added AES-256-GCM encrypted-at-rest integration tokens and authenticated connect/status/list/link/disconnect APIs.
 - Added repository selection UI and linking into an owner workspace. A repository already owned by another workspace is rejected.
+- Added raw-body HMAC SHA-256 webhook verification and idempotent delivery metadata storage; unconfigured/invalid signatures are rejected before payload processing.
 
 ### Validation and limitations
 
 - Added and applied migration `20261231101435_add_github_integration` to local PostgreSQL.
-- Added encryption round-trip/tamper tests and coverage for the unconfigured OAuth state.
-- No GitHub OAuth credentials are configured, so authorization, repository API calls, pull request creation and webhook delivery have not been exercised. Pull request automation/webhook processing remain pending.
+- Added and applied migration `20261231102006_add_github_webhook_delivery` to local PostgreSQL.
+- Added encryption round-trip/tamper tests, GitHub's documented webhook signature vector, and coverage for unconfigured OAuth/webhooks.
+- No GitHub OAuth or webhook credentials are configured, so authorization, repository API calls and signed delivery persistence have not been exercised against GitHub. Webhook ingestion records verified delivery metadata; pull request code retrieval, analysis orchestration and review feedback remain pending.
 
 ## Remaining work and blockers
 

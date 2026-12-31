@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { Router } from "express";
+import { Router, type Request, type Response as ExpressResponse } from "express";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { prisma } from "../db.js";
@@ -11,6 +11,56 @@ const cookiePath = "/api/v1/integrations/github/callback";
 const githubApi = "https://api.github.com";
 const githubConfigured = Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && hasValidIntegrationTokenKey());
 const stateSchema = z.object({ userId: z.cuid(), state: z.string().min(32), verifier: z.string().min(43), expiresAt: z.number().int() });
+
+export function verifyGitHubWebhookSignature(payload: Buffer, secret: string, signature: string | undefined): boolean {
+  if (!secret || !signature || !/^sha256=[a-f0-9]{64}$/i.test(signature)) return false;
+  const expected = Buffer.from(`sha256=${createHmac("sha256", secret).update(payload).digest("hex")}`);
+  const received = Buffer.from(signature);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
+export async function githubWebhookHandler(request: Request, response: ExpressResponse): Promise<void> {
+  if (!env.GITHUB_WEBHOOK_SECRET) {
+    response.status(503).json({ error: { code: "WEBHOOK_NOT_CONFIGURED", message: "GitHub webhook signing is not configured." } });
+    return;
+  }
+  if (!Buffer.isBuffer(request.body) || request.body.length === 0 || !verifyGitHubWebhookSignature(request.body, env.GITHUB_WEBHOOK_SECRET, request.header("x-hub-signature-256"))) {
+    response.status(401).json({ error: { code: "INVALID_WEBHOOK_SIGNATURE", message: "Webhook signature is invalid." } });
+    return;
+  }
+  const deliveryId = z.string().uuid().safeParse(request.header("x-github-delivery"));
+  const eventName = z.string().min(1).max(80).safeParse(request.header("x-github-event"));
+  let decoded: unknown;
+  try { decoded = JSON.parse(request.body.toString("utf8")); } catch {
+    response.status(400).json({ error: { code: "INVALID_WEBHOOK", message: "Webhook payload is not valid JSON." } });
+    return;
+  }
+  const payload = z.object({
+    action: z.string().max(80).optional(),
+    repository: z.object({ id: z.number().int().positive() }).optional(),
+    number: z.number().int().positive().optional(),
+  }).passthrough().safeParse(decoded);
+  if (!deliveryId.success || !eventName.success || !payload.success) {
+    response.status(400).json({ error: { code: "INVALID_WEBHOOK", message: "Webhook metadata is invalid." } });
+    return;
+  }
+  try {
+    await prisma.gitHubWebhookDelivery.create({ data: {
+      deliveryId: deliveryId.data,
+      eventName: eventName.data,
+      action: payload.data.action ?? null,
+      repositoryExternalId: payload.data.repository ? String(payload.data.repository.id) : null,
+      pullRequestNumber: eventName.data === "pull_request" ? payload.data.number ?? null : null,
+    } });
+    response.status(202).json({ data: { accepted: true } });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+      response.status(202).json({ data: { accepted: true, duplicate: true } });
+      return;
+    }
+    response.status(503).json({ error: { code: "WEBHOOK_UNAVAILABLE", message: "Webhook delivery could not be recorded." } });
+  }
+}
 
 function encodeState(payload: z.infer<typeof stateSchema>): string {
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -31,7 +81,7 @@ function decodeState(value: string): z.infer<typeof stateSchema> | null {
   } catch { return null; }
 }
 
-async function githubFetch(path: string, token: string): Promise<Response> {
+async function githubFetch(path: string, token: string): Promise<globalThis.Response> {
   return fetch(`${githubApi}${path}`, {
     headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "x-github-api-version": "2022-11-28" },
     signal: AbortSignal.timeout(10_000),
