@@ -10,6 +10,7 @@ secrets/
 # Dependencies and generated output
 node_modules/
 **/node_modules/
+backend/src/generated/
 dist/
 build/
 coverage/

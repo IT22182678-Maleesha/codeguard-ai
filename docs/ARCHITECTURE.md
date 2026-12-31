@@ -7,6 +7,7 @@ flowchart LR
   Browser[React + TypeScript frontend] -->|HTTPS /api/v1| API[Express API]
   API --> DB[(PostgreSQL)]
   API --> Queue[(Redis / BullMQ)]
+  API --> Mail[SMTP / Mailpit]
   Worker[Analysis worker] --> Queue
   Worker --> Analyzer[FastAPI analysis service]
   Analyzer --> Static[Isolated static analyzers]
@@ -16,7 +17,7 @@ flowchart LR
   Socket --> Browser
 ```
 
-The Express backend owns authentication, authorization, persistence, API contracts, integrations and job orchestration. Analysis workers consume durable job records and call the Python service over an authenticated internal interface. The Python service normalizes deterministic analyzer output and can add clearly attributed AI findings when configured. AI is optional; no API key means the deterministic path remains available.
+The Express backend owns authentication, authorization, persistence, API contracts, integrations and job orchestration. Analysis workers consume durable job records and call the Python service over an authenticated internal interface. The Python service normalizes deterministic analyzer output and can add clearly attributed AI findings when configured. AI is optional; no API key means the deterministic path remains available. PostgreSQL is authoritative for account/session state and durable jobs; Redis is for queue delivery. Compose runs a one-shot migration service before starting the API.
 
 ## Trust boundaries
 

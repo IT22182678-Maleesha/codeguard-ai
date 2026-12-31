@@ -1,0 +1,67 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Bell, ChevronDown, Code2, GitBranch, LayoutDashboard, Menu, Search, Settings2, ShieldCheck, X } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from "react-router";
+import { useAuthStore } from "./store/auth";
+
+const LoginPage = lazy(() => import("./pages/AuthPages").then((module) => ({ default: module.LoginPage })));
+const RegisterPage = lazy(() => import("./pages/AuthPages").then((module) => ({ default: module.RegisterPage })));
+const ForgotPasswordPage = lazy(() => import("./pages/AuthPages").then((module) => ({ default: module.ForgotPasswordPage })));
+const VerifyEmailPage = lazy(() => import("./pages/AuthPages").then((module) => ({ default: module.VerifyEmailPage })));
+const ResetPasswordPage = lazy(() => import("./pages/AuthPages").then((module) => ({ default: module.ResetPasswordPage })));
+const Dashboard = lazy(() => import("./pages/Dashboard").then((module) => ({ default: module.Dashboard })));
+const SettingsPage = lazy(() => import("./pages/Settings").then((module) => ({ default: module.SettingsPage })));
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+const navigation = [
+  { label: "Overview", to: "/", icon: LayoutDashboard },
+  { label: "Code reviews", to: "/reviews", icon: Code2 },
+  { label: "Repositories", to: "/repositories", icon: GitBranch },
+];
+
+function Shell() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const user = useAuthStore((state) => state.user);
+  const signOut = useAuthStore((state) => state.signOut);
+  return (
+    <div className="min-h-screen bg-[#090c14] text-slate-100">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-white/[0.06] bg-[#0c1019] lg:block">
+        <Link to="/" className="flex h-16 items-center gap-3 border-b border-white/[0.06] px-5">
+          <span className="grid size-8 place-items-center rounded-lg bg-indigo-500 text-white"><ShieldCheck size={18} /></span>
+          <span className="text-sm font-semibold tracking-tight text-white">CodeGuard <span className="text-indigo-300">AI</span></span>
+        </Link>
+        <div className="px-3 pt-7">
+          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">Workspace</p>
+          {navigation.map(({ label, to, icon: Icon }) => <NavLink key={label} to={to} className={({ isActive }) => `mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${isActive ? "bg-indigo-400/10 font-medium text-indigo-200" : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"}`}><Icon size={17} />{label}</NavLink>)}
+        </div>
+        <div className="absolute inset-x-3 bottom-4 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+          <div className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-400" /><span className="text-xs font-medium text-slate-300">Static analysis ready</span></div>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">AI review is optional. Your source stays local unless you enable an external provider.</p>
+        </div>
+      </aside>
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-white/[0.06] bg-[#090c14]/90 px-5 backdrop-blur sm:px-8">
+          <Link to="/" className="flex items-center gap-2 lg:hidden"><span className="grid size-8 place-items-center rounded-lg bg-indigo-500 text-white"><ShieldCheck size={17} /></span><span className="text-xs font-semibold text-white">CodeGuard <span className="text-indigo-300">AI</span></span></Link>
+          <button aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)} className="rounded-lg p-2 text-slate-400 hover:bg-white/[0.05] lg:hidden">{mobileOpen ? <X size={18} /> : <Menu size={18} />}</button>
+          {mobileOpen && <nav aria-label="Mobile navigation" className="absolute inset-x-0 top-16 border-b border-white/[0.08] bg-[#0c1019] p-3 shadow-xl lg:hidden">{navigation.map(({ label, to, icon: Icon }) => <NavLink onClick={() => setMobileOpen(false)} key={label} to={to} className={({ isActive }) => `mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${isActive ? "bg-indigo-400/10 text-indigo-200" : "text-slate-400 hover:bg-white/[0.04]"}`}><Icon size={17} />{label}</NavLink>)}</nav>}
+          <div className="relative hidden w-72 sm:block"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input aria-label="Search" placeholder="Search reviews, repositories..." className="h-9 w-full rounded-lg border border-white/[0.07] bg-white/[0.025] pl-9 pr-3 text-xs text-slate-200 outline-none placeholder:text-slate-600 focus:border-indigo-400/40" /></div>
+          <div className="flex items-center gap-3 sm:ml-auto"><button aria-label="Notifications" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.05] hover:text-white"><Bell size={17} /></button><Link aria-label="Settings" to="/settings" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.05] hover:text-white"><Settings2 size={17} /></Link><div className="ml-1 flex items-center gap-2 border-l border-white/[0.07] pl-4"><span className="grid size-8 place-items-center rounded-full bg-slate-700 text-xs font-semibold text-slate-200">{user?.displayName.slice(0, 1).toUpperCase() ?? "D"}</span><span className="hidden text-xs text-slate-300 md:block">{user?.displayName ?? "Developer"}</span><button onClick={() => void signOut()} className="text-xs text-slate-500 hover:text-slate-200">Sign out</button><ChevronDown size={14} className="text-slate-500" /></div></div>
+        </header>
+        <main><Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading workspace...</div>}><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<SettingsPage />} /><Route path="*" element={<Dashboard />} /></Routes></Suspense></main>
+      </div>
+    </div>
+  );
+}
+
+function ProtectedApp() {
+  const status = useAuthStore((state) => state.status);
+  const bootstrap = useAuthStore((state) => state.bootstrap);
+  useEffect(() => { if (status === "loading") void bootstrap(); }, [status, bootstrap]);
+  if (status === "loading") return <div className="grid min-h-screen place-items-center bg-[#090c14] text-sm text-slate-500">Loading your workspace...</div>;
+  if (status === "signedOut") return <Navigate to="/login" replace />;
+  return <Shell />;
+}
+
+export default function App() {
+  return <QueryClientProvider client={queryClient}><BrowserRouter><Suspense fallback={<div className="grid min-h-screen place-items-center bg-[#090c14] text-sm text-slate-500">Loading CodeGuard...</div>}><Routes><Route path="/login" element={<LoginPage />} /><Route path="/register" element={<RegisterPage />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/verify-email" element={<VerifyEmailPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="*" element={<ProtectedApp />} /></Routes></Suspense></BrowserRouter></QueryClientProvider>;
+}

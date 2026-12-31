@@ -3,12 +3,21 @@
   "private": true,
   "version": "0.1.0",
   "description": "CodeGuard AI monorepo",
+  "packageManager": "npm@11.21.3",
   "workspaces": ["frontend", "backend"],
   "scripts": {
-    "dev": "npm run dev --workspace backend",
+    "dev": "concurrently -k -n api,web,ai -c blue,magenta,green \"npm:dev --workspace @codeguard/backend\" \"npm:dev --workspace @codeguard/frontend\" \"npm:dev:ai\"",
+    "dev:ai": "cd ai-service && .venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "infra:up": "docker compose up -d postgres redis mailpit",
+    "infra:down": "docker compose down",
+    "db:validate": "npm run db:validate --workspace @codeguard/backend",
+    "db:generate": "npm run db:generate --workspace @codeguard/backend",
+    "db:migrate": "npm run db:migrate --workspace @codeguard/backend"
   },
+  "devDependencies": { "concurrently": "^9.2.1" },
   "engines": { "node": ">=20.19.0" }
 }
