@@ -143,6 +143,7 @@ Updated: 2026-12-31
 - Added mocked OpenAI client tests. They verify secret redaction before request construction, `store: false`, valid structured output, and rejection of malformed output.
 - Added owner-scoped JSON and Markdown review export endpoints and export buttons alongside CSV; the report payloads do not include submitted source text.
 - Added an authenticated `/api/v1/issues` listing endpoint with owner-scoped severity/status filters and bounded pagination, plus owner-only status transitions. Added an Issues page with status controls and frontend/database integration coverage.
+- Added workspace create/list/detail/rename APIs. Workspace list/detail are scoped to owners and members; create records an OWNER membership; rename is limited to owners/maintainers. Added the Workspaces page for creating workspaces and viewing members/repositories.
 - Added `docs/GITHUB_SETUP.md`, `docs/SECURITY_AUDIT.md`, and `docs/DEPLOYMENT.md` with implemented boundaries and manual setup steps.
 - Corrected architecture documentation: notifications are polled; Socket.IO is not present. The AI summary runs from the Node worker; Python currently runs Bandit.
 
@@ -150,6 +151,7 @@ Updated: 2026-12-31
 
 - Full suite against the patched lockfile: frontend 2 passed; backend 19 passed with database integration enabled; FastAPI 4 passed. Typecheck, lint, Prisma validate/generate/deploy, production builds and Compose configuration validation passed. Vite emitted a non-failing large-chunk warning (one 594.89 kB entry).
 - After issue triage was added: frontend 3 and backend 19 tests passed; typecheck, lint and production builds passed. Vite still reports a 595.54 kB entry chunk warning.
+- After workspace support was added: frontend 4 and backend 19 tests passed; typecheck, lint and production builds passed. Vite reports a 596.74 kB entry chunk warning.
 - The live HTTP journey verified service readiness, registration, protected dashboard, Redis/BullMQ processing for JavaScript, TypeScript and Python (1, 1 and 3 persisted findings), owner-scoped CSV/JSON/Markdown downloads, and review deletion.
 - Node 24.3.0, npm 11.4.2 (CI/reproducible installs pin npm 11.21.3), Python 3.12.7 in the project venv, Git 2.50.0, Docker CLI 28.0.4 and Compose 2.34.0 are present.
 - Docker CLI cannot connect to a running Docker daemon. Redis 8.12.2 was installed with Homebrew and started; `redis-cli ping` returned `PONG`. A disposable PostgreSQL 18.3 cluster under `/private/tmp` on port 55433 received all 8 migrations. It is separate from the existing Homebrew cluster and older process on port 55432. Playwright is absent.
@@ -161,9 +163,9 @@ Updated: 2026-12-31
 
 - Install/start Docker Desktop to verify the full Compose graph and Mailpit container. Host PostgreSQL/Redis and the queue journey were verified separately.
 - Add browser automation when Playwright is available, add Python lint/security scans and container builds to CI, and consider Semgrep alongside current ESLint/Bandit analyzers.
-- Implement missing workspace collaboration/RBAC, PR diff analysis and processing, AI assistant/test suggestions, additional report formats, issue workflow, analytics and UI pages listed in `docs/FEATURE_AUDIT.md`.
+- Implement workspace invitations/member management and shared-repository role enforcement; then issue assignment/comments, PR diff analysis, AI assistant/test suggestions, PDF reports, analytics and remaining UI pages listed in `docs/FEATURE_AUDIT.md`.
 - Add Playwright/E2E, Python lint, dependency/secret scanning and container builds to CI; verify a remote Actions run. GitHub/OpenAI/SMTP production credentials are not configured.
 
 ## Next actionable checkpoint
 
-Commit and push the verified exports, dependency remediation, AI mock tests and audit/docs checkpoints. Next, implement workspace member/invitation and issue assignment/status workflows with authorization tests; then continue the assistant, test suggestions, analytics and remaining exports/UI requirements from the audit.
+Commit and push verified issue triage and workspace management. Next, implement workspace invitations and membership changes with token/role tests, then add issue assignment/comments and continue the remaining audited features.

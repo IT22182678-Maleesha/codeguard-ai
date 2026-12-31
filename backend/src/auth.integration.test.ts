@@ -11,6 +11,7 @@ const password = "CorrectHorseBatteryStaple42!";
 let userId: string | undefined;
 let reviewOwnerId: string | undefined;
 let foreignUserId: string | undefined;
+let workspaceId: string | undefined;
 
 function cookieHeader(response: request.Response): string {
   const cookie = response.headers["set-cookie"]?.[0];
@@ -23,6 +24,7 @@ describeDatabase("database-backed authentication", () => {
     if (userId) await prisma.codeReview.deleteMany({ where: { userId } });
     if (reviewOwnerId) await prisma.codeReview.deleteMany({ where: { userId: reviewOwnerId } });
     if (foreignUserId) await prisma.codeReview.deleteMany({ where: { userId: foreignUserId } });
+    if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } });
     if (foreignUserId) await prisma.user.delete({ where: { id: foreignUserId } });
     if (reviewOwnerId) await prisma.user.delete({ where: { id: reviewOwnerId } });
     if (userId) await prisma.user.delete({ where: { id: userId } });
@@ -105,6 +107,21 @@ describeDatabase("database-backed authentication", () => {
     foreignUserId = foreignUser.id;
     const foreignSession = await prisma.refreshSession.create({ data: { userId: foreignUser.id, tokenHash: randomBytes(32).toString("hex"), expiresAt: new Date(Date.now() + 60_000) } });
     const foreignToken = await createAccessToken(foreignUser.id, foreignSession.id);
+
+    const createdWorkspace = await request(app).post("/api/v1/workspaces").set("Authorization", `Bearer ${ownerToken}`).send({ name: "Review platform team" });
+    expect(createdWorkspace.status).toBe(201);
+    workspaceId = createdWorkspace.body.data.workspace.id as string;
+    expect(createdWorkspace.body.data.workspace.members).toEqual([expect.objectContaining({ userId: owner.id, role: "OWNER" })]);
+    const ownerWorkspaces = await request(app).get("/api/v1/workspaces").set("Authorization", `Bearer ${ownerToken}`);
+    expect(ownerWorkspaces.body.data.workspaces.map((workspace: { id: string }) => workspace.id)).toContain(workspaceId);
+    const foreignWorkspaces = await request(app).get("/api/v1/workspaces").set("Authorization", `Bearer ${foreignToken}`);
+    expect(foreignWorkspaces.body.data.workspaces).toEqual([]);
+    expect((await request(app).get(`/api/v1/workspaces/${workspaceId}`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
+    expect((await request(app).patch(`/api/v1/workspaces/${workspaceId}`).set("Authorization", `Bearer ${foreignToken}`).send({ name: "Stolen workspace" })).status).toBe(404);
+    const renamedWorkspace = await request(app).patch(`/api/v1/workspaces/${workspaceId}`).set("Authorization", `Bearer ${ownerToken}`).send({ name: "Secure review team" });
+    expect(renamedWorkspace.status).toBe(200);
+    expect(renamedWorkspace.body.data.workspace.name).toBe("Secure review team");
+    expect((await request(app).post("/api/v1/workspaces").set("Authorization", `Bearer ${ownerToken}`).send({ name: "x" })).status).toBe(400);
 
     const capabilities = await request(app).get("/api/v1/analysis/capabilities").set("Authorization", `Bearer ${ownerToken}`);
     expect(capabilities.body.data.aiReviewAvailable).toBe(Boolean(process.env.OPENAI_API_KEY));

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, ChevronDown, Code2, GitBranch, LayoutDashboard, ListChecks, Menu, Search, Settings2, ShieldCheck, X } from "lucide-react";
+import { Bell, Boxes, ChevronDown, Code2, GitBranch, LayoutDashboard, ListChecks, Menu, Search, Settings2, ShieldCheck, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useNavigate } from "react-router";
 import { useAuthStore } from "./store/auth";
@@ -17,12 +17,14 @@ const ReviewDetailPage = lazy(() => import("./pages/ReviewPages").then((module) 
 const ReviewListPage = lazy(() => import("./pages/ReviewPages").then((module) => ({ default: module.ReviewListPage })));
 const RepositoriesPage = lazy(() => import("./pages/Repositories").then((module) => ({ default: module.RepositoriesPage })));
 const IssuesPage = lazy(() => import("./pages/Issues").then((module) => ({ default: module.IssuesPage })));
+const WorkspacesPage = lazy(() => import("./pages/Workspaces").then((module) => ({ default: module.WorkspacesPage })));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
 const navigation = [
   { label: "Overview", to: "/", icon: LayoutDashboard },
   { label: "Code reviews", to: "/reviews", icon: Code2 },
   { label: "Issues", to: "/issues", icon: ListChecks },
+  { label: "Workspaces", to: "/workspaces", icon: Boxes },
   { label: "Repositories", to: "/repositories", icon: GitBranch },
 ];
 
@@ -66,7 +68,7 @@ function Shell() {
           <div className="relative hidden w-72 sm:block"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input aria-label="Search" placeholder="Search reviews, repositories..." className="h-9 w-full rounded-lg border border-white/[0.07] bg-white/[0.025] pl-9 pr-3 text-xs text-slate-200 outline-none placeholder:text-slate-600 focus:border-indigo-400/40" /></div>
           <div className="flex items-center gap-3 sm:ml-auto"><NotificationBell /><Link aria-label="Settings" to="/settings" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.05] hover:text-white"><Settings2 size={17} /></Link><div className="ml-1 flex items-center gap-2 border-l border-white/[0.07] pl-4"><span className="grid size-8 place-items-center rounded-full bg-slate-700 text-xs font-semibold text-slate-200">{user?.displayName.slice(0, 1).toUpperCase() ?? "D"}</span><span className="hidden text-xs text-slate-300 md:block">{user?.displayName ?? "Developer"}</span><button onClick={() => void signOut()} className="text-xs text-slate-500 hover:text-slate-200">Sign out</button><ChevronDown size={14} className="text-slate-500" /></div></div>
         </header>
-        <main><Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading workspace...</div>}><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<SettingsPage />} /><Route path="/repositories" element={<RepositoriesPage />} /><Route path="/issues" element={<IssuesPage />} /><Route path="/reviews" element={<ReviewListPage />} /><Route path="/reviews/new" element={<NewReviewPage />} /><Route path="/reviews/:id" element={<ReviewDetailPage />} /><Route path="*" element={<Dashboard />} /></Routes></Suspense></main>
+        <main><Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading workspace...</div>}><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<SettingsPage />} /><Route path="/repositories" element={<RepositoriesPage />} /><Route path="/issues" element={<IssuesPage />} /><Route path="/workspaces" element={<WorkspacesPage />} /><Route path="/reviews" element={<ReviewListPage />} /><Route path="/reviews/new" element={<NewReviewPage />} /><Route path="/reviews/:id" element={<ReviewDetailPage />} /><Route path="*" element={<Dashboard />} /></Routes></Suspense></main>
       </div>
     </div>
   );
