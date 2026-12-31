@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlatformRole {
+  DEVELOPER
+  TEAM_LEAD
+  ADMIN
+}
+
+enum MemberRole {
+  OWNER
+  MAINTAINER
+  MEMBER
+  VIEWER
+}
+
+enum ReviewStatus {
+  PENDING
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum IssueSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  FALSE_POSITIVE
+  ACCEPTED_RISK
+}
+
+model User {
+  id              String          @id @default(cuid())
+  email           String          @unique
+  passwordHash    String
+  displayName     String
+  platformRole    PlatformRole    @default(DEVELOPER)
+  emailVerifiedAt DateTime?
+  suspendedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  sessions        RefreshSession[]
+  memberships     WorkspaceMember[]
+  ownedWorkspaces Workspace[]     @relation("WorkspaceOwner")
+  reviews         CodeReview[]
+  notifications   Notification[]
+}
+
+model RefreshSession {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, expiresAt])
+}
+
+model Workspace {
+  id        String            @id @default(cuid())
+  name      String
+  ownerId   String
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  owner     User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members   WorkspaceMember[]
+  repos     Repository[]
+  @@index([ownerId, createdAt])
+}
+
+model WorkspaceMember {
+  workspaceId String
+  userId      String
+  role        MemberRole @default(MEMBER)
+  joinedAt    DateTime   @default(now())
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([workspaceId, userId])
+  @@index([userId, joinedAt])
+}
+
+model Repository {
+  id             String       @id @default(cuid())
+  workspaceId    String
+  provider       String       @default("github")
+  externalId     String
+  fullName       String
+  defaultBranch  String?
+  private        Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reviews        CodeReview[]
+  @@unique([provider, externalId])
+  @@index([workspaceId, fullName])
+}
+
+model CodeReview {
+  id           String        @id @default(cuid())
+  userId       String
+  repositoryId String?
+  title        String
+  status       ReviewStatus  @default(PENDING)
+  language     String
+  consentedAI  Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  completedAt  DateTime?
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  repository   Repository?   @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  job          AnalysisJob?
+  files        ReviewedFile[]
+  issues       Issue[]
+  score        QualityScore?
+  @@index([userId, createdAt])
+  @@index([repositoryId, createdAt])
+  @@index([status, createdAt])
+}
+
+model AnalysisJob {
+  id          String       @id @default(cuid())
+  reviewId    String       @unique
+  status      ReviewStatus @default(PENDING)
+  attempts    Int          @default(0)
+  progress    Int          @default(0)
+  errorCode   String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  review      CodeReview   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  @@index([status, createdAt])
+}
+
+model ReviewedFile {
+  id        String     @id @default(cuid())
+  reviewId  String
+  path      String
+  language  String
+  createdAt DateTime   @default(now())
+  review    CodeReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  issues    Issue[]
+  @@unique([reviewId, path])
+  @@index([reviewId, path])
+}
+
+model Issue {
+  id          String        @id @default(cuid())
+  reviewId    String
+  fileId      String?
+  fingerprint String
+  title       String
+  category    String
+  severity    IssueSeverity
+  status      IssueStatus   @default(OPEN)
+  startLine   Int?
+  endLine     Int?
+  description String
+  explanation String?
+  suggestedFix String?
+  cwe         String?
+  confidence  Float?
+  source      String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  review      CodeReview    @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  file        ReviewedFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  @@unique([reviewId, fingerprint])
+  @@index([reviewId, severity, status])
+  @@index([fileId, startLine])
+}
+
+model QualityScore {
+  id              String     @id @default(cuid())
+  reviewId        String     @unique
+  algorithmVersion String
+  overall         Int
+  security        Int
+  reliability     Int
+  maintainability Int
+  performance     Int
+  createdAt       DateTime   @default(now())
+  review          CodeReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, readAt, createdAt])
+}

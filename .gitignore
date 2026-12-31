@@ -1,0 +1,40 @@
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+secrets/
+
+# Dependencies and generated output
+node_modules/
+**/node_modules/
+dist/
+build/
+coverage/
+.vite/
+.turbo/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local data and logs
+*.log
+logs/
+*.dump
+*.sql.gz
+data/
+.DS_Store
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
