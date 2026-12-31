@@ -4,7 +4,14 @@
   "version": "0.1.0",
   "description": "CodeGuard AI monorepo",
   "packageManager": "npm@11.21.3",
-  "workspaces": ["frontend", "backend"],
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "overrides": {
+    "effect": "3.22.1",
+    "mysql2": "3.25.0"
+  },
   "scripts": {
     "dev": "concurrently -k -n api,web,ai -c blue,magenta,green \"npm:dev --workspace @codeguard/backend\" \"npm:dev --workspace @codeguard/frontend\" \"npm:dev:ai\"",
     "dev:ai": "cd ai-service && .venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000",
@@ -20,6 +27,12 @@
     "db:migrate": "npm run db:migrate --workspace @codeguard/backend",
     "db:deploy": "npm run db:deploy --workspace @codeguard/backend"
   },
-  "devDependencies": { "concurrently": "^9.2.1" },
-  "engines": { "node": ">=20.19.0" }
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "effect": "3.22.1",
+    "mysql2": "3.25.0"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
 }

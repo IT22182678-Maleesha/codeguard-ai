@@ -119,7 +119,7 @@ Updated: 2026-12-31
 
 - Added and applied migration `20261231102500_notification_deduplication` to temporary local PostgreSQL.
 - Database integration tests verify notification ownership indirectly through review owner isolation and report owner isolation/formula escaping.
-- Current test totals: frontend 2, backend 16, AI service 4. Typecheck, lint, production build and Compose config validation pass.
+- At the Phase 7 checkpoint, recorded test totals were frontend 2, backend 16, AI service 4. Later security coverage brought backend unit/integration test count to 17; see the current audit checkpoint below for fresh results.
 
 ## Phase 8 — security and privacy hardening
 
@@ -135,13 +135,33 @@ Updated: 2026-12-31
 - Backend database/unit suite: 17 passed. A parallel build/test run briefly hit Vitest's default 5-second timeout; the isolated rerun passed.
 - Typecheck, lint, production build, FastAPI tests and Compose config validation pass.
 
-## Remaining work and blockers
+## Current audit and verification checkpoint — 2026-12-31
 
-- Start the Docker Compose graph and verify PostgreSQL 17, Redis, Mailpit and container health once Docker Desktop is available.
-- Verify Docker/Redis-backed analysis processing, add end-to-end worker coverage, and consider Semgrep alongside current ESLint/Bandit analyzers.
-- Complete GitHub pull request creation/review feedback and signed webhook processing; then add team collaboration, notifications and report exports.
-- Run the new CI workflow on GitHub and add end-to-end/security tests. GitHub/OpenAI/SMTP production credentials are not configured.
+### Completed in this checkpoint
+
+- Added `docs/FEATURE_AUDIT.md`, mapping each of the original master prompt's 38 sections to source evidence and an honest implementation/verification status.
+- Added mocked OpenAI client tests. They verify secret redaction before request construction, `store: false`, valid structured output, and rejection of malformed output.
+- Added owner-scoped JSON and Markdown review export endpoints and export buttons alongside CSV; the report payloads do not include submitted source text.
+- Added `docs/GITHUB_SETUP.md`, `docs/SECURITY_AUDIT.md`, and `docs/DEPLOYMENT.md` with implemented boundaries and manual setup steps.
+- Corrected architecture documentation: notifications are polled; Socket.IO is not present. The AI summary runs from the Node worker; Python currently runs Bandit.
+
+### Fresh validation results
+
+- Full suite against the patched lockfile: frontend 2 passed; backend 19 passed with database integration enabled; FastAPI 4 passed. Typecheck, lint, Prisma validate/generate/deploy, production builds and Compose configuration validation passed. Vite emitted a non-failing large-chunk warning (one 594.89 kB entry).
+- The live HTTP journey verified service readiness, registration, protected dashboard, Redis/BullMQ processing for JavaScript, TypeScript and Python (1, 1 and 3 persisted findings), owner-scoped CSV/JSON/Markdown downloads, and review deletion.
+- Node 24.3.0, npm 11.4.2 (CI/reproducible installs pin npm 11.21.3), Python 3.12.7 in the project venv, Git 2.50.0, Docker CLI 28.0.4 and Compose 2.34.0 are present.
+- Docker CLI cannot connect to a running Docker daemon. Redis 8.12.2 was installed with Homebrew and started; `redis-cli ping` returned `PONG`. A disposable PostgreSQL 18.3 cluster under `/private/tmp` on port 55433 received all 8 migrations. It is separate from the existing Homebrew cluster and older process on port 55432. Playwright is absent.
+- Fresh `npm audit` and `npm audit --omit=dev` both report 0 vulnerabilities after compatible `effect@3.22.1` / `mysql2@3.25.0` overrides and exact root anchors. Prisma 7.10.1 has exact old transitive pins, so `npm ls` marks the overrides invalid; `npm ci`, Prisma validation/generation/migration and the full suite pass with them. No Prisma major downgrade was made.
+- Live `git ls-remote origin refs/heads/main` verified `2dcdc33676c7547e5bb78e90ea4ebeee654fcff7` before this checkpoint. GitHub Actions status has not been inspected.
+- No `.env`, external credentials, nested untracked directory, Docker volumes, or user data were modified.
+
+### Remaining work and blockers
+
+- Install/start Docker Desktop to verify the full Compose graph and Mailpit container. Host PostgreSQL/Redis and the queue journey were verified separately.
+- Add browser automation when Playwright is available, add Python lint/security scans and container builds to CI, and consider Semgrep alongside current ESLint/Bandit analyzers.
+- Implement missing workspace collaboration/RBAC, PR diff analysis and processing, AI assistant/test suggestions, additional report formats, issue workflow, analytics and UI pages listed in `docs/FEATURE_AUDIT.md`.
+- Add Playwright/E2E, Python lint, dependency/secret scanning and container builds to CI; verify a remote Actions run. GitHub/OpenAI/SMTP production credentials are not configured.
 
 ## Next actionable checkpoint
 
-Implement signed, idempotent GitHub webhook ingestion and pull request review automation. Verify GitHub, AI and Redis-backed execution when credentials and Docker services are available.
+Commit and push the verified exports, dependency remediation, AI mock tests and audit/docs checkpoints. Next, implement workspace member/invitation and issue assignment/status workflows with authorization tests; then continue the assistant, test suggestions, analytics and remaining exports/UI requirements from the audit.
