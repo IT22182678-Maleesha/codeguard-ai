@@ -71,6 +71,8 @@ model GitHubIntegration {
   githubUserId           String
   login                  String
   accessTokenCiphertext  String
+  refreshTokenCiphertext String?
+  accessTokenExpiresAt   DateTime?
   scopes                 String
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt

@@ -88,6 +88,28 @@ async function githubFetch(path: string, token: string): Promise<globalThis.Resp
   });
 }
 
+async function getGithubAccessToken(integration: { id: string; accessTokenCiphertext: string; refreshTokenCiphertext: string | null; accessTokenExpiresAt: Date | null }): Promise<string> {
+  if (!integration.accessTokenExpiresAt || integration.accessTokenExpiresAt.getTime() > Date.now() + 60_000) {
+    return decryptIntegrationToken(integration.accessTokenCiphertext);
+  }
+  if (!integration.refreshTokenCiphertext || !githubConfigured) throw new Error("GitHub authorization expired");
+  const refreshed = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST", headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, grant_type: "refresh_token", refresh_token: decryptIntegrationToken(integration.refreshTokenCiphertext) }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!refreshed.ok) throw new Error("GitHub token refresh failed");
+  const payload = z.object({ access_token: z.string().min(1), refresh_token: z.string().min(1).optional(), expires_in: z.number().positive().optional(), refresh_token_expires_in: z.number().positive().optional(), scope: z.string().optional(), token_type: z.string() }).parse(await refreshed.json());
+  const accessTokenExpiresAt = payload.expires_in ? new Date(Date.now() + payload.expires_in * 1000) : null;
+  await prisma.gitHubIntegration.update({ where: { id: integration.id }, data: {
+    accessTokenCiphertext: encryptIntegrationToken(payload.access_token),
+    refreshTokenCiphertext: payload.refresh_token ? encryptIntegrationToken(payload.refresh_token) : integration.refreshTokenCiphertext,
+    accessTokenExpiresAt,
+    ...(payload.scope !== undefined ? { scopes: payload.scope } : {}),
+  } });
+  return payload.access_token;
+}
+
 export const githubRouter = Router();
 
 githubRouter.get("/status", requireAuth, async (request, response) => {
@@ -109,7 +131,7 @@ githubRouter.post("/connect", requireAuth, (request, response) => {
   const authorize = new URL("https://github.com/login/oauth/authorize");
   authorize.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
   authorize.searchParams.set("redirect_uri", env.GITHUB_CALLBACK_URL);
-  authorize.searchParams.set("scope", "read:user repo");
+  authorize.searchParams.set("scope", "read:user repo offline_access");
   authorize.searchParams.set("state", state);
   authorize.searchParams.set("code_challenge", challenge);
   authorize.searchParams.set("code_challenge_method", "S256");
@@ -134,14 +156,14 @@ githubRouter.get("/callback", async (request, response) => {
       signal: AbortSignal.timeout(10_000),
     });
     if (!tokenResponse.ok) throw new Error("GitHub token exchange failed");
-    const tokenPayload = z.object({ access_token: z.string().min(1), scope: z.string().default(""), token_type: z.string() }).parse(await tokenResponse.json());
+    const tokenPayload = z.object({ access_token: z.string().min(1), refresh_token: z.string().min(1).optional(), expires_in: z.number().positive().optional(), scope: z.string().default(""), token_type: z.string() }).parse(await tokenResponse.json());
     const profileResponse = await githubFetch("/user", tokenPayload.access_token);
     if (!profileResponse.ok) throw new Error("GitHub profile lookup failed");
     const profile = z.object({ id: z.number().int().positive(), login: z.string().min(1).max(100) }).parse(await profileResponse.json());
     await prisma.gitHubIntegration.upsert({
       where: { userId: signedState.userId },
-      create: { userId: signedState.userId, githubUserId: String(profile.id), login: profile.login, accessTokenCiphertext: encryptIntegrationToken(tokenPayload.access_token), scopes: tokenPayload.scope },
-      update: { githubUserId: String(profile.id), login: profile.login, accessTokenCiphertext: encryptIntegrationToken(tokenPayload.access_token), scopes: tokenPayload.scope },
+      create: { userId: signedState.userId, githubUserId: String(profile.id), login: profile.login, accessTokenCiphertext: encryptIntegrationToken(tokenPayload.access_token), refreshTokenCiphertext: tokenPayload.refresh_token ? encryptIntegrationToken(tokenPayload.refresh_token) : null, accessTokenExpiresAt: tokenPayload.expires_in ? new Date(Date.now() + tokenPayload.expires_in * 1000) : null, scopes: tokenPayload.scope },
+      update: { githubUserId: String(profile.id), login: profile.login, accessTokenCiphertext: encryptIntegrationToken(tokenPayload.access_token), refreshTokenCiphertext: tokenPayload.refresh_token ? encryptIntegrationToken(tokenPayload.refresh_token) : null, accessTokenExpiresAt: tokenPayload.expires_in ? new Date(Date.now() + tokenPayload.expires_in * 1000) : null, scopes: tokenPayload.scope },
     });
     returnTo.searchParams.set("github", "connected");
   } catch {
@@ -157,7 +179,7 @@ githubRouter.get("/repositories", requireAuth, async (request, response) => {
     return;
   }
   try {
-    const reposResponse = await githubFetch("/user/repos?per_page=100&sort=updated", decryptIntegrationToken(integration.accessTokenCiphertext));
+    const reposResponse = await githubFetch("/user/repos?per_page=100&sort=updated", await getGithubAccessToken(integration));
     if (!reposResponse.ok) throw new Error("GitHub repository request failed");
     const repos = z.array(z.object({ id: z.number().int().positive(), full_name: z.string(), private: z.boolean(), default_branch: z.string().nullable() })).parse(await reposResponse.json());
     response.json({ data: { repositories: repos.map((repo) => ({ externalId: String(repo.id), fullName: repo.full_name, private: repo.private, defaultBranch: repo.default_branch })) } });
@@ -178,7 +200,7 @@ githubRouter.post("/repositories/link", requireAuth, async (request, response) =
     return;
   }
   try {
-    const token = decryptIntegrationToken(integration.accessTokenCiphertext);
+    const token = await getGithubAccessToken(integration);
     const verified = await githubFetch(`/repos/${input.data.fullName}`, token);
     if (!verified.ok) {
       response.status(403).json({ error: { code: "REPOSITORY_NOT_ACCESSIBLE", message: "The connected GitHub account cannot access that repository." } });
