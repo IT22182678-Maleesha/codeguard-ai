@@ -14,10 +14,11 @@ Code review tools can surface issues early, but AI findings need clear provenanc
 - Protected account settings and a dashboard with per-user database-backed counts.
 - Monaco editor submission for JavaScript, TypeScript and Python files up to 100 KB.
 - Owner-scoped review history and detail pages, queued status polling, cancellation, findings and quality scores.
+- Completion notifications and owner-scoped CSV findings reports.
 - BullMQ worker with platform-controlled ESLint rules and a separate FastAPI/Bandit analyzer. Submitted code is analyzed as data and is not executed.
 - PostgreSQL schema and applied development migrations, Redis readiness integration, and route-level UI code splitting.
 
-The per-review opt-in AI path and GitHub OAuth/repository linking are implemented, but neither external integration has been exercised against live credentials here. GitHub pull request/webhook flows, teams, report export and deployment automation remain in progress; see [progress](docs/PROGRESS.md).
+The per-review opt-in AI path and GitHub OAuth/repository linking are implemented, but neither external integration has been exercised against live credentials here. GitHub pull request automation, teams, richer reports and deployment automation remain in progress; see [progress](docs/PROGRESS.md).
 
 The GitHub Actions CI workflow validates the Prisma schema and migrations, runs type, lint, build and test checks against PostgreSQL and Redis services, and checks the Compose configuration.
 

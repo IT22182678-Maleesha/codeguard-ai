@@ -13,7 +13,9 @@ describe("GitHub token encryption", () => {
 
   it("rejects tampering and invalid key lengths", () => {
     const encrypted = encryptIntegrationToken("test-token", testKey);
-    expect(() => decryptIntegrationToken(`${encrypted.slice(0, -1)}x`, testKey)).toThrow();
+    const [iv, tag, ciphertext] = encrypted.split(".");
+    const changedTag = `${tag!.startsWith("A") ? "B" : "A"}${tag!.slice(1)}`;
+    expect(() => decryptIntegrationToken(`${iv}.${changedTag}.${ciphertext}`, testKey)).toThrow();
     expect(hasValidIntegrationTokenKey(testKey)).toBe(true);
     expect(hasValidIntegrationTokenKey("not-a-valid-key")).toBe(false);
   });

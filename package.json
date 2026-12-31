@@ -17,7 +17,8 @@
     "infra:down": "docker compose down",
     "db:validate": "npm run db:validate --workspace @codeguard/backend",
     "db:generate": "npm run db:generate --workspace @codeguard/backend",
-    "db:migrate": "npm run db:migrate --workspace @codeguard/backend"
+    "db:migrate": "npm run db:migrate --workspace @codeguard/backend",
+    "db:deploy": "npm run db:deploy --workspace @codeguard/backend"
   },
   "devDependencies": { "concurrently": "^9.2.1" },
   "engines": { "node": ">=20.19.0" }

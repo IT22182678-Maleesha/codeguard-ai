@@ -106,6 +106,19 @@ Updated: 2026-12-31
 - Added encryption round-trip/tamper tests, GitHub's documented webhook signature vector, and coverage for unconfigured OAuth/webhooks.
 - No GitHub OAuth or webhook credentials are configured, so authorization, repository API calls and signed delivery persistence have not been exercised against GitHub. Webhook ingestion records verified delivery metadata; pull request code retrieval, analysis orchestration and review feedback remain pending.
 
+## Phase 7 — notifications and reports
+
+### Implemented
+
+- Added idempotent, owner-scoped review completion notifications with list, mark-one-read and mark-all-read APIs and a notification popover.
+- Added an owner-scoped CSV findings export. Formula-leading cells are escaped to reduce spreadsheet injection risk.
+
+### Validation
+
+- Added and applied migration `20261231102500_notification_deduplication` to temporary local PostgreSQL.
+- Database integration tests verify notification ownership indirectly through review owner isolation and report owner isolation/formula escaping.
+- Current test totals: frontend 2, backend 16, AI service 4. Typecheck, lint, production build and Compose config validation pass.
+
 ## Remaining work and blockers
 
 - Start the Docker Compose graph and verify PostgreSQL 17, Redis, Mailpit and container health once Docker Desktop is available.

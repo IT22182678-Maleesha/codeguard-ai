@@ -99,7 +99,7 @@ describeDatabase("database-backed authentication", () => {
     reviewOwnerId = owner.id;
     const ownerSession = await prisma.refreshSession.create({ data: { userId: owner.id, tokenHash: randomBytes(32).toString("hex"), expiresAt: new Date(Date.now() + 60_000) } });
     const ownerToken = await createAccessToken(owner.id, ownerSession.id);
-    const ownReview = await prisma.codeReview.create({ data: { userId: reviewOwnerId, title: "private.ts", status: "COMPLETED", language: "typescript" } });
+    const ownReview = await prisma.codeReview.create({ data: { userId: reviewOwnerId, title: "private.ts", status: "COMPLETED", language: "typescript", issues: { create: { fingerprint: "csv-injection-test", title: "=1+1", category: "security", severity: "HIGH", description: "@SUM(A1:A2)", source: "test" } } } });
     const foreignEmail = `other-${crypto.randomUUID()}@example.test`;
     const foreignUser = await prisma.user.create({ data: { email: foreignEmail, passwordHash: "test-only", displayName: "Other Developer" } });
     foreignUserId = foreignUser.id;
@@ -119,5 +119,9 @@ describeDatabase("database-backed authentication", () => {
     const foreignList = await request(app).get("/api/v1/analysis").set("Authorization", `Bearer ${foreignToken}`);
     expect(foreignList.body.data.reviews).toEqual([]);
     expect((await request(app).get(`/api/v1/analysis/${ownReview.id}`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
+    const ownReport = await request(app).get(`/api/v1/reports/reviews/${ownReview.id}.csv`).set("Authorization", `Bearer ${ownerToken}`);
+    expect(ownReport.status).toBe(200);
+    expect(ownReport.text).toContain("'=1+1");
+    expect((await request(app).get(`/api/v1/reports/reviews/${ownReview.id}.csv`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
   });
 });

@@ -64,6 +64,7 @@ analysisRouter.post("/", submissionLimiter, async (request, response) => {
     try {
       await getAnalysisQueue().add("analyze-source", {
         reviewId: review.id,
+        userId: request.authUser!.id,
         fileId: review.files[0]!.id,
         filePath: input.data.filePath,
         language: input.data.language,

@@ -7,6 +7,7 @@ import { generateAIReview } from "../analysis/ai-review.js";
 
 interface AnalysisJobData {
   reviewId: string;
+  userId: string;
   fileId: string;
   filePath: string;
   language: "javascript" | "typescript" | "python";
@@ -66,6 +67,11 @@ async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> {
     });
     await tx.analysisJob.update({ where: { reviewId: data.reviewId }, data: { status: "COMPLETED", progress: 100, finishedAt: new Date(), errorCode: null } });
     await tx.codeReview.update({ where: { id: data.reviewId }, data: { status: "COMPLETED", completedAt: new Date(), aiStatus, aiSummary: aiReview?.summary ?? null, aiRecommendations: aiReview?.recommendations ?? [] } });
+    await tx.notification.upsert({
+      where: { userId_kind_sourceId: { userId: data.userId, kind: "review.completed", sourceId: data.reviewId } },
+      create: { userId: data.userId, kind: "review.completed", sourceId: data.reviewId, payload: { reviewId: data.reviewId, title: data.filePath, findingCount: findings.length } },
+      update: { payload: { reviewId: data.reviewId, title: data.filePath, findingCount: findings.length } },
+    });
   });
   await job.updateProgress(100);
 }
