@@ -113,7 +113,7 @@ docker-compose.yml Local app, PostgreSQL, Redis and Mailpit graph
 
 ## Security and privacy
 
-Passwords are bcrypt hashed; access tokens are short lived and refresh tokens use an HttpOnly, SameSite cookie with hashed server-side session records and one-time rotation. API auth attempts are rate limited. Production startup requires explicit signing secrets. Submitted source is treated as untrusted data and is not executed. AI analysis is optional and private repository code must not be sent to an external provider without explicit consent. Findings are potential issues, not proof that code is secure or insecure. The schema and initial migration were validated and applied to temporary local PostgreSQL 18; PostgreSQL 17 Compose runtime could not be exercised because Docker Desktop is not installed in this environment.
+Passwords are bcrypt hashed; access tokens are short lived and refresh tokens use an HttpOnly, SameSite cookie with hashed server-side session records and one-time rotation. API auth attempts are rate limited. Production startup requires explicit signing secrets. Submitted source is treated as untrusted data and is not executed, is limited to 100 KB of UTF-8, and can be permanently deleted by its owner. AI analysis is optional and private repository code is not sent to an external provider without explicit per-review consent. Findings are potential issues, not proof that code is secure or insecure. The schema and development migrations were validated and applied to temporary local PostgreSQL 18; PostgreSQL 17 Compose runtime could not be exercised because Docker Desktop is not installed in this environment.
 
 ## License and contribution
 

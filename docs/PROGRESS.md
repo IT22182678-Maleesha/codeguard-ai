@@ -119,6 +119,19 @@ Updated: 2026-12-31
 - Database integration tests verify notification ownership indirectly through review owner isolation and report owner isolation/formula escaping.
 - Current test totals: frontend 2, backend 16, AI service 4. Typecheck, lint, production build and Compose config validation pass.
 
+## Phase 8 — security and privacy hardening
+
+### Implemented
+
+- Enforced the 100 KB source limit using UTF-8 byte length at the API boundary.
+- Added owner-only permanent review deletion. It removes saved source, findings, scores, jobs and related completion notifications; processing reviews cannot be deleted until they finish.
+- Added integration coverage for oversized UTF-8 payloads, deletion ownership and post-delete access.
+
+### Validation
+
+- Backend database suite: 16 passed when run without a concurrent build. A parallel build/test run briefly hit Vitest's default 5-second timeout; the isolated rerun passed.
+- Typecheck, lint, production build, FastAPI tests and Compose config validation pass.
+
 ## Remaining work and blockers
 
 - Start the Docker Compose graph and verify PostgreSQL 17, Redis, Mailpit and container health once Docker Desktop is available.

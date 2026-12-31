@@ -41,6 +41,10 @@ analysisRouter.post("/", submissionLimiter, async (request, response) => {
     response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Provide a supported file name, language, and source under 100 KB." } });
     return;
   }
+  if (Buffer.byteLength(input.data.sourceCode, "utf8") > 100_000) {
+    response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Source code must be at most 100 KB when encoded as UTF-8." } });
+    return;
+  }
   if (input.data.consentedAI && !env.OPENAI_API_KEY) {
     response.status(503).json({ error: { code: "AI_REVIEW_UNAVAILABLE", message: "Optional AI review is not configured. Local static analysis remains available." } });
     return;
@@ -132,5 +136,39 @@ analysisRouter.delete("/:id", async (request, response) => {
     response.status(204).end();
   } catch {
     response.status(503).json({ error: { code: "CANCELLATION_UNAVAILABLE", message: "Analysis could not be cancelled." } });
+  }
+});
+
+analysisRouter.delete("/:id/purge", async (request, response) => {
+  const id = z.cuid().safeParse(request.params.id);
+  if (!id.success) {
+    response.status(404).json({ error: { code: "REVIEW_NOT_FOUND", message: "Review not found." } });
+    return;
+  }
+  const review = await prisma.codeReview.findFirst({ where: { id: id.data, userId: request.authUser!.id }, select: { id: true, status: true } });
+  if (!review) {
+    response.status(404).json({ error: { code: "REVIEW_NOT_FOUND", message: "Review not found." } });
+    return;
+  }
+  if (review.status === "PROCESSING") {
+    response.status(409).json({ error: { code: "ANALYSIS_IN_PROGRESS", message: "Wait for analysis to finish before deleting this review." } });
+    return;
+  }
+  try {
+    if (review.status === "QUEUED") {
+      const job = await getAnalysisQueue().getJob(review.id);
+      if (job && (await job.getState()) === "active") {
+        response.status(409).json({ error: { code: "ANALYSIS_IN_PROGRESS", message: "Wait for analysis to finish before deleting this review." } });
+        return;
+      }
+      if (job) await job.remove();
+    }
+    await prisma.$transaction([
+      prisma.notification.deleteMany({ where: { userId: request.authUser!.id, sourceId: review.id } }),
+      prisma.codeReview.delete({ where: { id: review.id } }),
+    ]);
+    response.status(204).end();
+  } catch {
+    response.status(503).json({ error: { code: "REVIEW_DELETE_UNAVAILABLE", message: "Review data could not be deleted. Try again shortly." } });
   }
 });

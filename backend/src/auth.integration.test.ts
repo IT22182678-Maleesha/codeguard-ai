@@ -123,5 +123,10 @@ describeDatabase("database-backed authentication", () => {
     expect(ownReport.status).toBe(200);
     expect(ownReport.text).toContain("'=1+1");
     expect((await request(app).get(`/api/v1/reports/reviews/${ownReview.id}.csv`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
+    const oversizedUtf8 = await request(app).post("/api/v1/analysis").set("Authorization", `Bearer ${ownerToken}`).send({ filePath: "unicode.ts", language: "typescript", sourceCode: "é".repeat(50_001) });
+    expect(oversizedUtf8.status).toBe(400);
+    expect((await request(app).delete(`/api/v1/analysis/${ownReview.id}/purge`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
+    expect((await request(app).delete(`/api/v1/analysis/${ownReview.id}/purge`).set("Authorization", `Bearer ${ownerToken}`)).status).toBe(204);
+    expect((await request(app).get(`/api/v1/analysis/${ownReview.id}`).set("Authorization", `Bearer ${ownerToken}`)).status).toBe(404);
   });
 });
