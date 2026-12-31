@@ -133,6 +133,16 @@ describeDatabase("database-backed authentication", () => {
     expect(markdownReport.text).toContain("### HIGH: =1+1");
     expect(markdownReport.text).toContain("Findings may be incomplete or incorrect.");
     expect((await request(app).get(`/api/v1/reports/reviews/${ownReview.id}.md`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);
+    const issueId = (await prisma.issue.findFirstOrThrow({ where: { reviewId: ownReview.id }, select: { id: true } })).id;
+    expect((await request(app).patch(`/api/v1/issues/${issueId}/status`).set("Authorization", `Bearer ${foreignToken}`).send({ status: "RESOLVED" })).status).toBe(404);
+    const updatedIssue = await request(app).patch(`/api/v1/issues/${issueId}/status`).set("Authorization", `Bearer ${ownerToken}`).send({ status: "RESOLVED" });
+    expect(updatedIssue.status).toBe(200);
+    expect(updatedIssue.body.data.issue.status).toBe("RESOLVED");
+    const resolvedIssues = await request(app).get("/api/v1/issues?status=RESOLVED&severity=HIGH").set("Authorization", `Bearer ${ownerToken}`);
+    expect(resolvedIssues.status).toBe(200);
+    expect(resolvedIssues.body.data.total).toBeGreaterThanOrEqual(1);
+    expect(resolvedIssues.body.data.issues.some((issue: { id: string }) => issue.id === issueId)).toBe(true);
+    expect((await request(app).patch(`/api/v1/issues/${issueId}/status`).set("Authorization", `Bearer ${ownerToken}`).send({ status: "INVALID" })).status).toBe(400);
     const oversizedUtf8 = await request(app).post("/api/v1/analysis").set("Authorization", `Bearer ${ownerToken}`).send({ filePath: "unicode.ts", language: "typescript", sourceCode: "é".repeat(50_001) });
     expect(oversizedUtf8.status).toBe(400);
     expect((await request(app).delete(`/api/v1/analysis/${ownReview.id}/purge`).set("Authorization", `Bearer ${foreignToken}`)).status).toBe(404);

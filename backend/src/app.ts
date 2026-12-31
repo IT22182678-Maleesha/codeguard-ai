@@ -12,6 +12,7 @@ import { analysisRouter } from "./routes/analysis.js";
 import { githubRouter, githubWebhookHandler } from "./routes/github.js";
 import { notificationsRouter } from "./routes/notifications.js";
 import { reportsRouter } from "./routes/reports.js";
+import { issuesRouter } from "./routes/issues.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -26,6 +27,7 @@ app.use("/api/v1/analysis", analysisRouter);
 app.use("/api/v1/integrations/github", githubRouter);
 app.use("/api/v1/notifications", notificationsRouter);
 app.use("/api/v1/reports", reportsRouter);
+app.use("/api/v1/issues", issuesRouter);
 
 app.get("/health/live", (_request, response) => {
   response.json({ status: "ok", service: "codeguard-api" });
