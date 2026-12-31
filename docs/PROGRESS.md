@@ -51,6 +51,7 @@ Updated: 2026-12-31
 
 - Added a lazy loaded Monaco editor with file name/language selection and a 100 KB submission limit.
 - Added private review history and detail pages with progress polling, cancellation for queued work, findings and score dimensions.
+- Added finding selection that focuses the editor line and filters findings by severity.
 - Added an owner-scoped API list for review history.
 - Connected the dashboard's recent review panel to real user-owned records.
 
@@ -84,4 +85,4 @@ Updated: 2026-12-31
 
 ## Next actionable checkpoint
 
-Add interactive finding navigation and filters, then add consented AI provider integration behind explicit per-review approval. Verify Redis-backed worker processing once Redis is available.
+Add consented AI provider integration behind explicit per-review approval after safe provider configuration is available. Verify Redis-backed worker processing once Redis is available.
