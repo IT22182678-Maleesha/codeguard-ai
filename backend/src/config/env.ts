@@ -14,6 +14,11 @@ const schema = z.object({
   INTERNAL_SERVICE_TOKEN: z.string().min(32).optional(),
   OPENAI_API_KEY: z.string().default(""),
   OPENAI_MODEL: z.string().default("gpt-4.1-mini"),
+  GITHUB_CLIENT_ID: z.string().default(""),
+  GITHUB_CLIENT_SECRET: z.string().default(""),
+  GITHUB_CALLBACK_URL: z.url().default("http://localhost:4000/api/v1/integrations/github/callback"),
+  GITHUB_WEBHOOK_SECRET: z.string().default(""),
+  TOKEN_ENCRYPTION_KEY: z.string().default(""),
   JWT_ACCESS_SECRET: z.string().min(32).optional(),
   JWT_REFRESH_SECRET: z.string().min(32).optional(),
   EMAIL_VERIFICATION_REQUIRED: z.enum(["true", "false"]).optional(),
@@ -33,6 +38,9 @@ if (parsed.NODE_ENV === "production" && !parsed.SMTP_HOST) {
 }
 if (parsed.NODE_ENV === "production" && !parsed.INTERNAL_SERVICE_TOKEN) {
   throw new Error("INTERNAL_SERVICE_TOKEN is required in production");
+}
+if (parsed.NODE_ENV === "production" && parsed.GITHUB_CLIENT_ID && (!parsed.GITHUB_CLIENT_SECRET || !parsed.TOKEN_ENCRYPTION_KEY)) {
+  throw new Error("GITHUB_CLIENT_SECRET and TOKEN_ENCRYPTION_KEY are required when GitHub OAuth is configured");
 }
 
 export const env = {

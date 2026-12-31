@@ -74,7 +74,7 @@ Updated: 2026-12-31
 - `docker compose --env-file .env.example config` previously passed. No Redis or Docker daemon is available, so queued processing, Redis connectivity and end-to-end worker execution remain unverified.
 - `npm audit --omit=dev --audit-level=high` exits nonzero with four high findings in Prisma's transitive CLI/config dependency graph; npm's forced fix would downgrade Prisma to 6.19.3.
 - Added GitHub Actions CI with PostgreSQL 17 and Redis services, migrations, JS/Python tests, static checks, build and Compose configuration validation. CI has not yet run on GitHub.
-- Added database integration coverage that verifies review lists and detail endpoints do not expose another user's reviews. Backend tests now pass: 12.
+- Added database integration coverage that verifies review lists and detail endpoints do not expose another user's reviews. Backend tests now pass: 14.
 
 ## Phase 5 — AI review and quality results
 
@@ -90,13 +90,27 @@ Updated: 2026-12-31
 - Integration coverage checks that the capability endpoint matches configured key availability and that an opt-in request is rejected safely when no key exists.
 - No OpenAI API key is configured, so a live provider request and result display from a real model remain unverified. Local static analysis stays available without a key.
 
+## Phase 6 — GitHub connection and repositories
+
+### Implemented
+
+- Added GitHub OAuth authorization-code flow with PKCE S256, signed short-lived state cookie and callback state verification.
+- Added AES-256-GCM encrypted-at-rest integration tokens and authenticated connect/status/list/link/disconnect APIs.
+- Added repository selection UI and linking into an owner workspace. A repository already owned by another workspace is rejected.
+
+### Validation and limitations
+
+- Added and applied migration `20261231101435_add_github_integration` to local PostgreSQL.
+- Added encryption round-trip/tamper tests and coverage for the unconfigured OAuth state.
+- No GitHub OAuth credentials are configured, so authorization, repository API calls, pull request creation and webhook delivery have not been exercised. Pull request automation/webhook processing remain pending.
+
 ## Remaining work and blockers
 
 - Start the Docker Compose graph and verify PostgreSQL 17, Redis, Mailpit and container health once Docker Desktop is available.
 - Verify Docker/Redis-backed analysis processing, add end-to-end worker coverage, and consider Semgrep alongside current ESLint/Bandit analyzers.
-- Complete GitHub OAuth/webhooks, team collaboration, notifications and report exports.
+- Complete GitHub pull request creation/review feedback and signed webhook processing; then add team collaboration, notifications and report exports.
 - Run the new CI workflow on GitHub and add end-to-end/security tests. GitHub/OpenAI/SMTP production credentials are not configured.
 
 ## Next actionable checkpoint
 
-Implement GitHub App/OAuth repository linking and secure webhook ingestion. Verify AI and Redis-backed worker execution when credentials and Docker services are available.
+Implement signed, idempotent GitHub webhook ingestion and pull request review automation. Verify GitHub, AI and Redis-backed execution when credentials and Docker services are available.

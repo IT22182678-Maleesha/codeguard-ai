@@ -17,7 +17,7 @@ Code review tools can surface issues early, but AI findings need clear provenanc
 - BullMQ worker with platform-controlled ESLint rules and a separate FastAPI/Bandit analyzer. Submitted code is analyzed as data and is not executed.
 - PostgreSQL schema and applied development migrations, Redis readiness integration, and route-level UI code splitting.
 
-The per-review opt-in AI path is implemented, but has not been exercised against a live provider because no API key is configured here. GitHub integration, teams, report export and deployment automation remain in progress; see [progress](docs/PROGRESS.md).
+The per-review opt-in AI path and GitHub OAuth/repository linking are implemented, but neither external integration has been exercised against live credentials here. GitHub pull request/webhook flows, teams, report export and deployment automation remain in progress; see [progress](docs/PROGRESS.md).
 
 The GitHub Actions CI workflow validates the Prisma schema and migrations, runs type, lint, build and test checks against PostgreSQL and Redis services, and checks the Compose configuration.
 
@@ -81,6 +81,8 @@ TEST_DATABASE_URL="$DATABASE_URL" npm test
 ```
 
 The Compose stack applies pending Prisma migrations before the API starts. Mailpit captures local verification and password-reset messages at `http://localhost:8025` (SMTP on port 1025). Compose requires email verification; direct development mode defaults it off unless `EMAIL_VERIFICATION_REQUIRED=true` is set. Review processing requires Redis and the analysis worker. JavaScript/TypeScript run through backend ESLint rules; Python is sent to the FastAPI service for Bandit analysis. AI review is off by default. Add `OPENAI_API_KEY` to the untracked `.env` to enable the per-review checkbox; source is sent only for a review where the user explicitly opts in.
+
+GitHub connection is optional. Configure `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, the matching `GITHUB_CALLBACK_URL`, and `TOKEN_ENCRYPTION_KEY` (generate with `openssl rand -base64 32`) in `.env`. The repository screen explains the requested OAuth scope before redirecting to GitHub. Tokens are encrypted with AES-256-GCM before persistence.
 
 Inspect service health at `/health/live`, `/health/ready`, and `http://localhost:8000/health/ready` for the Python service. API readiness requires PostgreSQL and Redis. AI calls are not required for local static-mode startup.
 

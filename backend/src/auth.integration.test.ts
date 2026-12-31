@@ -43,6 +43,10 @@ describeDatabase("database-backed authentication", () => {
     const dashboard = await request(app).get("/api/v1/dashboard/summary").set("Authorization", `Bearer ${registration.body.data.accessToken}`);
     expect(dashboard.status).toBe(200);
     expect(dashboard.body.data).toEqual({ reviewCount: 0, issueCount: 0, repositoryCount: 0, recentReviews: [] });
+    const githubStatus = await request(app).get("/api/v1/integrations/github/status").set("Authorization", `Bearer ${registration.body.data.accessToken}`);
+    expect(githubStatus.status).toBe(200);
+    expect(githubStatus.body.data.configured).toBe(false);
+    expect((await request(app).post("/api/v1/integrations/github/connect").set("Authorization", `Bearer ${registration.body.data.accessToken}`)).status).toBe(503);
     const ownedSessions = await request(app).get("/api/v1/auth/sessions").set("Authorization", `Bearer ${registration.body.data.accessToken}`);
     expect(ownedSessions.status).toBe(200);
     expect(ownedSessions.body.data.sessions).toHaveLength(1);

@@ -9,6 +9,7 @@ import { requireAuth } from "./middleware/require-auth.js";
 import { authRouter } from "./routes/auth.js";
 import { usersRouter } from "./routes/users.js";
 import { analysisRouter } from "./routes/analysis.js";
+import { githubRouter } from "./routes/github.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -19,6 +20,7 @@ app.use(express.json({ limit: "256kb" }));
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/users", usersRouter);
 app.use("/api/v1/analysis", analysisRouter);
+app.use("/api/v1/integrations/github", githubRouter);
 
 app.get("/health/live", (_request, response) => {
   response.json({ status: "ok", service: "codeguard-api" });
