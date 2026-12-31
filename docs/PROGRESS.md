@@ -127,11 +127,12 @@ Updated: 2026-12-31
 
 - Enforced the 100 KB source limit using UTF-8 byte length at the API boundary.
 - Added owner-only permanent review deletion. It removes saved source, findings, scores, jobs and related completion notifications; processing reviews cannot be deleted until they finish.
-- Added integration coverage for oversized UTF-8 payloads, deletion ownership and post-delete access.
+- Added known-secret pattern redaction before consented source is sent to OpenAI (private key blocks, common AWS/GitHub/OpenAI tokens, credential assignments and URL passwords).
+- Added integration coverage for oversized UTF-8 payloads, deletion ownership and post-delete access, plus unit tests for the redaction patterns.
 
 ### Validation
 
-- Backend database suite: 16 passed when run without a concurrent build. A parallel build/test run briefly hit Vitest's default 5-second timeout; the isolated rerun passed.
+- Backend database/unit suite: 17 passed. A parallel build/test run briefly hit Vitest's default 5-second timeout; the isolated rerun passed.
 - Typecheck, lint, production build, FastAPI tests and Compose config validation pass.
 
 ## Remaining work and blockers

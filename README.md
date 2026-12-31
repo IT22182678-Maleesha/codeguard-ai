@@ -18,7 +18,7 @@ Code review tools can surface issues early, but AI findings need clear provenanc
 - BullMQ worker with platform-controlled ESLint rules and a separate FastAPI/Bandit analyzer. Submitted code is analyzed as data and is not executed.
 - PostgreSQL schema and applied development migrations, Redis readiness integration, and route-level UI code splitting.
 
-The per-review opt-in AI path and GitHub OAuth/repository linking are implemented, but neither external integration has been exercised against live credentials here. GitHub pull request automation, teams, richer reports and deployment automation remain in progress; see [progress](docs/PROGRESS.md).
+The per-review opt-in AI path redacts common secret patterns before sending code, and GitHub OAuth/repository linking are implemented. Neither external integration has been exercised against live credentials here. GitHub pull request automation, teams, richer reports and deployment automation remain in progress; see [progress](docs/PROGRESS.md).
 
 The GitHub Actions CI workflow validates the Prisma schema and migrations, runs type, lint, build and test checks against PostgreSQL and Redis services, and checks the Compose configuration.
 
