@@ -11,6 +11,9 @@ const VerifyEmailPage = lazy(() => import("./pages/AuthPages").then((module) => 
 const ResetPasswordPage = lazy(() => import("./pages/AuthPages").then((module) => ({ default: module.ResetPasswordPage })));
 const Dashboard = lazy(() => import("./pages/Dashboard").then((module) => ({ default: module.Dashboard })));
 const SettingsPage = lazy(() => import("./pages/Settings").then((module) => ({ default: module.SettingsPage })));
+const NewReviewPage = lazy(() => import("./pages/ReviewPages").then((module) => ({ default: module.NewReviewPage })));
+const ReviewDetailPage = lazy(() => import("./pages/ReviewPages").then((module) => ({ default: module.ReviewDetailPage })));
+const ReviewListPage = lazy(() => import("./pages/ReviewPages").then((module) => ({ default: module.ReviewListPage })));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
 const navigation = [
@@ -47,7 +50,7 @@ function Shell() {
           <div className="relative hidden w-72 sm:block"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input aria-label="Search" placeholder="Search reviews, repositories..." className="h-9 w-full rounded-lg border border-white/[0.07] bg-white/[0.025] pl-9 pr-3 text-xs text-slate-200 outline-none placeholder:text-slate-600 focus:border-indigo-400/40" /></div>
           <div className="flex items-center gap-3 sm:ml-auto"><button aria-label="Notifications" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.05] hover:text-white"><Bell size={17} /></button><Link aria-label="Settings" to="/settings" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.05] hover:text-white"><Settings2 size={17} /></Link><div className="ml-1 flex items-center gap-2 border-l border-white/[0.07] pl-4"><span className="grid size-8 place-items-center rounded-full bg-slate-700 text-xs font-semibold text-slate-200">{user?.displayName.slice(0, 1).toUpperCase() ?? "D"}</span><span className="hidden text-xs text-slate-300 md:block">{user?.displayName ?? "Developer"}</span><button onClick={() => void signOut()} className="text-xs text-slate-500 hover:text-slate-200">Sign out</button><ChevronDown size={14} className="text-slate-500" /></div></div>
         </header>
-        <main><Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading workspace...</div>}><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<SettingsPage />} /><Route path="*" element={<Dashboard />} /></Routes></Suspense></main>
+        <main><Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading workspace...</div>}><Routes><Route path="/" element={<Dashboard />} /><Route path="/settings" element={<SettingsPage />} /><Route path="/reviews" element={<ReviewListPage />} /><Route path="/reviews/new" element={<NewReviewPage />} /><Route path="/reviews/:id" element={<ReviewDetailPage />} /><Route path="*" element={<Dashboard />} /></Routes></Suspense></main>
       </div>
     </div>
   );

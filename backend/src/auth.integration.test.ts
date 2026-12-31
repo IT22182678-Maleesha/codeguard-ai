@@ -35,7 +35,7 @@ describeDatabase("database-backed authentication", () => {
     expect(ready.body.checks.redis).toBe(ready.status === 200 ? "ok" : "unavailable");
     const dashboard = await request(app).get("/api/v1/dashboard/summary").set("Authorization", `Bearer ${registration.body.data.accessToken}`);
     expect(dashboard.status).toBe(200);
-    expect(dashboard.body.data).toEqual({ reviewCount: 0, issueCount: 0, repositoryCount: 0 });
+    expect(dashboard.body.data).toEqual({ reviewCount: 0, issueCount: 0, repositoryCount: 0, recentReviews: [] });
     const ownedSessions = await request(app).get("/api/v1/auth/sessions").set("Authorization", `Bearer ${registration.body.data.accessToken}`);
     expect(ownedSessions.status).toBe(200);
     expect(ownedSessions.body.data.sessions).toHaveLength(1);

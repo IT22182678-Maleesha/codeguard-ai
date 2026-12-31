@@ -10,6 +10,8 @@ const schema = z.object({
   BACKEND_URL: z.url().default("http://localhost:4000"),
   DATABASE_URL: z.url().default("postgresql://codeguard:codeguard@localhost:5432/codeguard?schema=public"),
   REDIS_URL: z.url().default("redis://localhost:6379"),
+  AI_SERVICE_URL: z.url().default("http://localhost:8000"),
+  INTERNAL_SERVICE_TOKEN: z.string().min(32).optional(),
   JWT_ACCESS_SECRET: z.string().min(32).optional(),
   JWT_REFRESH_SECRET: z.string().min(32).optional(),
   EMAIL_VERIFICATION_REQUIRED: z.enum(["true", "false"]).optional(),
@@ -27,6 +29,9 @@ if (parsed.NODE_ENV === "production" && (!parsed.JWT_ACCESS_SECRET || !parsed.JW
 if (parsed.NODE_ENV === "production" && !parsed.SMTP_HOST) {
   throw new Error("SMTP_HOST is required in production");
 }
+if (parsed.NODE_ENV === "production" && !parsed.INTERNAL_SERVICE_TOKEN) {
+  throw new Error("INTERNAL_SERVICE_TOKEN is required in production");
+}
 
 export const env = {
   ...parsed,
@@ -35,4 +40,5 @@ export const env = {
   EMAIL_VERIFICATION_REQUIRED: parsed.EMAIL_VERIFICATION_REQUIRED
     ? parsed.EMAIL_VERIFICATION_REQUIRED === "true"
     : parsed.NODE_ENV === "production",
+  INTERNAL_SERVICE_TOKEN: parsed.INTERNAL_SERVICE_TOKEN ?? randomBytes(32).toString("base64url"),
 };

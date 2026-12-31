@@ -25,8 +25,11 @@ services:
       PORT: 4000
       HOST: 0.0.0.0
       FRONTEND_URL: http://localhost:5173
+      BACKEND_URL: http://localhost:4000
       DATABASE_URL: postgresql://${POSTGRES_USER:-codeguard}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your untracked .env file}@postgres:5432/${POSTGRES_DB:-codeguard}?schema=public
       REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai-service:8000
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in your untracked .env file}
       EMAIL_VERIFICATION_REQUIRED: "true"
       EMAIL_FROM: no-reply@codeguard.local
       SMTP_HOST: mailpit
@@ -39,6 +42,8 @@ services:
       mailpit:
         condition: service_started
       redis:
+        condition: service_healthy
+      ai-service:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
@@ -60,12 +65,34 @@ services:
         condition: service_healthy
     restart: "no"
 
+  analysis-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["npm", "run", "worker", "--workspace", "@codeguard/backend"]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-codeguard}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your untracked .env file}@postgres:5432/${POSTGRES_DB:-codeguard}?schema=public
+      REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai-service:8000
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in your untracked .env file}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+
   ai-service:
     build:
       context: ./ai-service
       dockerfile: Dockerfile
     ports:
       - "127.0.0.1:8000:8000"
+    environment:
+      NODE_ENV: development
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in your untracked .env file}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
       interval: 10s

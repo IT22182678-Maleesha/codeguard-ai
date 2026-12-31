@@ -11,7 +11,7 @@ Updated: 2026-12-31
 - Added non-root backend/AI images, environment validation, root npm scripts, Tailwind v4 and shadcn component configuration.
 - Added Prisma 7 PostgreSQL schema and migrations for users, workspace membership, repositories, reviews/jobs, files/findings, scores, notifications, refresh sessions, verification tokens and reset tokens.
 - Added live/readiness endpoints; API readiness checks PostgreSQL and Redis.
-- Implemented a React dashboard backed by per-user database counts and API proxy configuration.
+- Implemented a React dashboard backed by per-user database counts and recent review summaries, API proxy configuration and root development scripts.
 
 ### Validation
 
@@ -20,7 +20,7 @@ Updated: 2026-12-31
 - `npm rebuild prisma @prisma/engines esbuild bcrypt` completed; this is needed with this npm version's install-script policy.
 - `docker compose --env-file .env.example config` succeeds. Docker CLI is present, but Docker Desktop is not installed and no daemon is available; `docker compose up` therefore cannot start PostgreSQL, Redis, Mailpit or app containers here.
 - Used installed PostgreSQL 18.3 to create an isolated temporary cluster under `/tmp` on port 55432. `pg_isready` and a SQL `SELECT version()` succeeded.
-- Prisma 7.10.1 schema validation and client generation succeeded. Migrations `20261231065833_init` and `20261231092804_add_auth_tokens` were generated and applied to the temporary `codeguard_dev` database.
+- Prisma 7.10.1 schema validation and client generation succeeded. Migrations `20261231065833_init`, `20261231092804_add_auth_tokens` and `20261231095208_add_review_source` were applied to the temporary `codeguard_dev` database.
 - Redis server is unavailable in the host environment, so Redis connectivity/readiness and Compose container startup are not verified.
 - `npm run dev` started Vite, Express and Uvicorn on loopback. Vite returned HTTP 200, API `/health/live` returned 200, AI `/health/ready` returned 200, and unauthenticated dashboard access returned 401. API `/health/ready` correctly reported PostgreSQL `ok` and Redis `unavailable` (503).
 
@@ -43,15 +43,43 @@ Updated: 2026-12-31
 - FastAPI Pytest: 2 passed without warnings after moving TestClient to `httpx2`.
 - Build output is split by route; largest emitted JS chunk is 360.12 kB (uncompressed).
 - SMTP delivery through Mailpit remains unverified because Docker Desktop is unavailable. Integration tests inject valid DB token rows directly; they do not verify SMTP delivery.
-- `npm audit` has four high findings rooted in Prisma 7's `effect`/`mysql2` dependency chain. Non-forced `npm audit fix` removed the Monaco/DOMPurify advisories. npm's suggested forced fix downgrades Prisma to 6.19.3, so it was not applied; Prisma 8.0.1 is incompatible with this installed Node 24.3 runtime.
+- `npm audit --omit=dev` reports four high findings rooted in Prisma CLI/config transitive `effect` and `mysql2` dependencies. npm's suggested forced fix downgrades Prisma to 6.19.3, so it was not applied; Prisma 8.0.1 is incompatible with this installed Node 24.3 runtime.
+
+## Phase 3 — dashboard, editor and review results
+
+### Implemented
+
+- Added a lazy loaded Monaco editor with file name/language selection and a 100 KB submission limit.
+- Added private review history and detail pages with progress polling, cancellation for queued work, findings and score dimensions.
+- Added an owner-scoped API list for review history.
+- Connected the dashboard's recent review panel to real user-owned records.
+
+## Phase 4 — code submission, jobs and static analysis
+
+### Implemented
+
+- Added authenticated, rate-limited submission for JavaScript, TypeScript and Python. Source and review records are persisted and owned by the submitting user.
+- Added BullMQ queue/worker lifecycle and durable status, progress and failure updates. The worker does not execute submitted source.
+- Added controlled ESLint security, reliability and quality rules for JavaScript and TypeScript, plus a FastAPI endpoint that runs Bandit against a temporary source file for Python.
+- Added normalized findings and deterministic severity-density-v1 security, reliability, maintainability and performance scores.
+- Added list, detail and queued cancellation APIs with owner checks.
+
+### Validation
+
+- `npm run typecheck`, `npm run lint` and `npm run build` passed after review UI and API work.
+- `npm test` passed: frontend 2 tests and backend 11 tests, including analyzer tests and database-backed auth integration tests against temporary local PostgreSQL.
+- `ai-service/.venv/bin/python -m pytest -q ai-service/tests` passed: 4 tests, including Bandit finding normalization and internal-token rejection.
+- `npm run db:validate` and `npm run db:generate` passed against the temporary PostgreSQL configuration.
+- `docker compose --env-file .env.example config` previously passed. No Redis or Docker daemon is available, so queued processing, Redis connectivity and end-to-end worker execution remain unverified.
+- `npm audit --omit=dev --audit-level=high` exits nonzero with four high findings in Prisma's transitive CLI/config dependency graph; npm's forced fix would downgrade Prisma to 6.19.3.
 
 ## Remaining work and blockers
 
 - Start the Docker Compose graph and verify PostgreSQL 17, Redis, Mailpit and container health once Docker Desktop is available.
-- Add Monaco review submission, background workers/BullMQ and supported deterministic analyzers (ESLint/Bandit/Semgrep); current AI service only provides health endpoints.
-- Complete authorization/workspace routes, GitHub OAuth/webhooks, issue flows, report exports and AI analysis.
+- Verify Docker/Redis-backed analysis processing, add end-to-end worker coverage, and consider Semgrep alongside current ESLint/Bandit analyzers.
+- Complete workspace authorization, GitHub OAuth/webhooks, team collaboration, notifications, report exports and consented AI analysis.
 - Add CI and broader end-to-end/security tests. OAuth/OpenAI/SMTP production credentials are not configured.
 
 ## Next actionable checkpoint
 
-Add an authenticated code submission UI and deterministic analysis pipeline that works without OpenAI. Keep repository code unexecuted and write analyzer tests before wiring the findings into the review dashboard.
+Add interactive finding navigation and filters, then add consented AI provider integration behind explicit per-review approval. Verify Redis-backed worker processing once Redis is available.

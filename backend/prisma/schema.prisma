@@ -177,6 +177,8 @@ model ReviewedFile {
   reviewId  String
   path      String
   language  String
+  sourceCode String
+  lineCount Int        @default(0)
   createdAt DateTime   @default(now())
   review    CodeReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
   issues    Issue[]

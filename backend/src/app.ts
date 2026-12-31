@@ -8,6 +8,7 @@ import { checkRedis } from "./redis.js";
 import { requireAuth } from "./middleware/require-auth.js";
 import { authRouter } from "./routes/auth.js";
 import { usersRouter } from "./routes/users.js";
+import { analysisRouter } from "./routes/analysis.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -17,6 +18,7 @@ app.use(cookieParser());
 app.use(express.json({ limit: "256kb" }));
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/users", usersRouter);
+app.use("/api/v1/analysis", analysisRouter);
 
 app.get("/health/live", (_request, response) => {
   response.json({ status: "ok", service: "codeguard-api" });
@@ -40,12 +42,13 @@ app.get("/health/ready", async (_request, response) => {
 app.get("/api/v1/dashboard/summary", requireAuth, async (request, response) => {
   try {
     const userId = request.authUser!.id;
-    const [reviewCount, issueCount, repositoryCount] = await Promise.all([
+    const [reviewCount, issueCount, repositoryCount, recentReviews] = await Promise.all([
       prisma.codeReview.count({ where: { userId } }),
       prisma.issue.count({ where: { review: { userId } } }),
       prisma.repository.count({ where: { workspace: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] } } }),
+      prisma.codeReview.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, title: true, status: true, createdAt: true, score: { select: { overall: true } }, _count: { select: { issues: true } } } }),
     ]);
-    response.json({ data: { reviewCount, issueCount, repositoryCount } });
+    response.json({ data: { reviewCount, issueCount, repositoryCount, recentReviews } });
   } catch {
     response.status(503).json({ error: { code: "DATABASE_UNAVAILABLE", message: "Dashboard data is temporarily unavailable." } });
   }

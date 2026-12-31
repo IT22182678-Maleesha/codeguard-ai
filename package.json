@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web,ai -c blue,magenta,green \"npm:dev --workspace @codeguard/backend\" \"npm:dev --workspace @codeguard/frontend\" \"npm:dev:ai\"",
     "dev:ai": "cd ai-service && .venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000",
+    "dev:worker": "npm run dev:worker --workspace @codeguard/backend",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",

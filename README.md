@@ -2,7 +2,7 @@
 
 An open source code review platform combining deterministic static analysis with optional, consent based AI review. The project is being built as a React frontend, a modular Express API and worker, a Python analysis service, PostgreSQL and Redis.
 
-> Development status: the React workspace, Express API, FastAPI service, PostgreSQL schema, session authentication, and dashboard foundation are implemented. Static analysis and review submission remain in progress. See [development progress](docs/PROGRESS.md).
+> Development status: authentication, account settings, the Monaco review editor, private review history, and asynchronous deterministic JavaScript/TypeScript/Python analysis are implemented. Compose runtime verification is blocked because Docker Desktop is not installed in the current environment. See [development progress](docs/PROGRESS.md).
 
 ## Why CodeGuard AI
 
@@ -12,10 +12,12 @@ Code review tools can surface issues early, but AI findings need clear provenanc
 
 - Registration, login, email verification, password reset and revocable sessions.
 - Protected account settings and a dashboard with per-user database-backed counts.
-- PostgreSQL schema and applied development migrations, Redis readiness integration, and a separate FastAPI service.
-- Dark responsive React workspace with route-level code splitting.
+- Monaco editor submission for JavaScript, TypeScript and Python files up to 100 KB.
+- Owner-scoped review history and detail pages, queued status polling, cancellation, findings and quality scores.
+- BullMQ worker with platform-controlled ESLint rules and a separate FastAPI/Bandit analyzer. Submitted code is analyzed as data and is not executed.
+- PostgreSQL schema and applied development migrations, Redis readiness integration, and route-level UI code splitting.
 
-Code submission, analyzers, asynchronous review processing, AI review, GitHub integration, teams and report export are still being developed; see [progress](docs/PROGRESS.md).
+Opt-in AI review, GitHub integration, teams, report export and deployment automation are still being developed; see [progress](docs/PROGRESS.md).
 
 ## Technology
 
@@ -54,7 +56,7 @@ python3 -m venv ai-service/.venv
 ai-service/.venv/bin/python -m pip install -r ai-service/requirements.txt
 npm run infra:up
 npm run db:generate
-npm run db:migrate --workspace @codeguard/backend -- --name init
+npm run db:deploy --workspace @codeguard/backend
 npm run dev
 ```
 
@@ -76,7 +78,7 @@ export DATABASE_URL="postgresql://codeguard:your-local-password@localhost:5432/c
 TEST_DATABASE_URL="$DATABASE_URL" npm test
 ```
 
-The Compose stack applies pending Prisma migrations before the API starts. Mailpit captures local verification and password-reset messages at `http://localhost:8025` (SMTP on port 1025). Compose requires email verification; direct development mode defaults it off unless `EMAIL_VERIFICATION_REQUIRED=true` is set.
+The Compose stack applies pending Prisma migrations before the API starts. Mailpit captures local verification and password-reset messages at `http://localhost:8025` (SMTP on port 1025). Compose requires email verification; direct development mode defaults it off unless `EMAIL_VERIFICATION_REQUIRED=true` is set. Review processing requires Redis and the analysis worker. JavaScript/TypeScript run through backend ESLint rules; Python is sent to the FastAPI service for Bandit analysis.
 
 Inspect service health at `/health/live`, `/health/ready`, and `http://localhost:8000/health/ready` for the Python service. API readiness requires PostgreSQL and Redis. AI calls are not required for local static-mode startup.
 
@@ -97,9 +99,9 @@ Starting services requires Docker Desktop to be running.
 ## Repository layout
 
 ```text
-frontend/          React/Vite dashboard, auth and account settings
-backend/           Express API, Prisma schema/migrations and session auth
-ai-service/        FastAPI analysis service and health checks
+frontend/          React/Vite dashboard, auth, Monaco editor and review results
+backend/           Express API, Prisma schema/migrations, session auth and worker
+ai-service/        FastAPI analysis service and Bandit integration
 docs/              Architecture, decisions, plan and progress
 docker-compose.yml Local app, PostgreSQL, Redis and Mailpit graph
 ```

@@ -16,6 +16,7 @@ export interface DashboardSummary {
   reviewCount: number;
   issueCount: number;
   repositoryCount: number;
+  recentReviews: { id: string; title: string; status: string; createdAt: string; score: { overall: number } | null; _count: { issues: number } }[];
 }
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
