@@ -13,11 +13,10 @@ flowchart LR
   Analyzer --> Static[Isolated static analyzers]
   Analyzer -. consent required .-> Model[Configurable AI provider]
   API --> GH[GitHub API / webhooks]
-  API --> Socket[Socket.IO]
-  Socket --> Browser
+  Browser -. polling .-> API
 ```
 
-The Express backend owns authentication, authorization, persistence, API contracts, integrations and job orchestration. Analysis workers consume durable job records and call the Python service over an authenticated internal interface. The Python service normalizes deterministic analyzer output and can add clearly attributed AI findings when configured. AI is optional; no API key means the deterministic path remains available. PostgreSQL is authoritative for account/session state and durable jobs; Redis is for queue delivery. Compose runs a one-shot migration service before starting the API.
+The Express backend owns authentication, persistence, existing API contracts, integrations and job orchestration. Analysis workers consume durable job records and call the Python service over an authenticated internal interface. The Python service currently runs Bandit for Python; ESLint is run by the Node worker. Optional OpenAI summary/recommendation generation currently runs from the Node worker after explicit review consent. AI is optional; no API key means the deterministic path remains available. PostgreSQL is authoritative for account/session state and durable jobs; Redis is for queue delivery. The frontend polls review state; Socket.IO is not implemented. Compose runs a one-shot migration service before starting the API.
 
 ## Trust boundaries
 
@@ -49,7 +48,7 @@ sequenceDiagram
   W->>AI: Analyze source as untrusted input
   AI-->>W: Validated normalized findings
   W->>DB: Persist findings and versioned score
-  UI->>API: Poll or subscribe for status
+  UI->>API: Poll for status
   API-->>UI: Status and authorized findings
 ```
 

@@ -24,11 +24,12 @@ The GitHub Actions CI workflow validates the Prisma schema and migrations, runs 
 
 ## Technology
 
-React, TypeScript, Vite, Tailwind, Express, Prisma, PostgreSQL, Redis/BullMQ, FastAPI, ESLint, Bandit, Semgrep, Docker Compose and GitHub Actions.
+React, TypeScript, Vite, Tailwind, Express, Prisma, PostgreSQL, Redis/BullMQ, FastAPI, ESLint, Bandit, Docker Compose and GitHub Actions.
 
 ## Architecture
 
 See [architecture and trust boundaries](docs/ARCHITECTURE.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [decisions](docs/DECISIONS.md).
+See the [feature audit](docs/FEATURE_AUDIT.md), [GitHub setup](docs/GITHUB_SETUP.md), [security audit](docs/SECURITY_AUDIT.md), and [deployment preparation](docs/DEPLOYMENT.md). Contribution and security reporting guidance are in [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ```mermaid
 flowchart LR
@@ -37,8 +38,9 @@ flowchart LR
   API --> R[(Redis / BullMQ)]
   R --> W[Analysis worker]
   W --> PY[FastAPI analysis service]
-  PY --> S[Static analyzers]
-  PY -. opt-in .-> AI[AI provider]
+  PY --> B[Bandit]
+  W --> E[ESLint]
+  W -. opt-in .-> AI[OpenAI structured review]
 ```
 
 ## Local development
@@ -63,7 +65,21 @@ npm run db:deploy --workspace @codeguard/backend
 npm run dev
 ```
 
-The development command starts the Vite frontend on port 5173, Express API on port 4000, and FastAPI service on port 8000. The frontend proxies API requests to the backend. PostgreSQL and Redis use ports 5432 and 6379. In the current managed development environment Docker Desktop is unavailable; a temporary host PostgreSQL cluster was used to verify the migration. Compose runtime startup remains unverified here.
+The development command starts the Vite frontend on port 5173, Express API on port 4000, and FastAPI service on port 8000. Start the BullMQ worker separately with `npm run dev:worker`. The frontend proxies API requests to the backend. PostgreSQL and Redis use ports 5432 and 6379. On the machine used for this audit, Docker CLI exists but Docker Desktop/the daemon is unavailable; PostgreSQL is installed but stopped and Redis is not installed. Full runtime startup remains unverified.
+
+If Docker Desktop is missing, download the Mac installer from [Docker's official guide](https://docs.docker.com/desktop/setup/install/mac-install/), open the DMG, drag Docker to Applications, start Docker from Applications, accept the terms shown by Docker, and wait for the engine to finish starting. In Terminal run `docker info` and `docker compose version`; then from this checkout run `docker compose up --build` and inspect `docker compose ps`. If `docker info` cannot connect to the daemon, Docker Desktop is not ready. Docker Desktop subscription terms depend on organization size and use; check Docker's current terms before installing for work use.
+
+For a host-service alternative, install/start PostgreSQL 17+ and Redis 7+, set `DATABASE_URL` and `REDIS_URL` in `.env`, then apply migrations and start app processes:
+
+```sh
+npm run db:validate
+npm run db:generate
+npm run db:deploy
+npm run dev
+npm run dev:worker
+```
+
+The configured PostgreSQL and Redis URLs must be reachable before the backend and worker start. This machine's PostgreSQL 18 service reported an error, so the host-service alternative was not verified.
 
 To run checks:
 
@@ -73,6 +89,8 @@ npm run lint
 npm test
 ai-service/.venv/bin/python -m pytest -q ai-service/tests
 ```
+
+There is currently no Playwright end-to-end project. Backend database integration tests are skipped unless `TEST_DATABASE_URL` points to a disposable test database.
 
 Database-backed authentication integration tests run when `TEST_DATABASE_URL` is set. For normal Docker-backed tests export the database URL first:
 
@@ -101,6 +119,10 @@ docker compose ps
 
 Starting services requires Docker Desktop to be running.
 
+## API and known limitations
+
+The API is versioned under `/api/v1`. Current route groups include auth, users, analysis/reviews, GitHub, notifications and reports. OpenAPI/Swagger docs and an importable Postman collection are not yet available. The [feature audit](docs/FEATURE_AUDIT.md) lists the remaining partial and missing requirements.
+
 ## Repository layout
 
 ```text
@@ -117,4 +139,4 @@ Passwords are bcrypt hashed; access tokens are short lived and refresh tokens us
 
 ## License and contribution
 
-License and contribution guidance will be added in a later documentation checkpoint. Until then, please open an issue to discuss substantial changes.
+CodeGuard AI is licensed under the MIT License; see [LICENSE](LICENSE). Contributions follow [CONTRIBUTING.md](CONTRIBUTING.md).
