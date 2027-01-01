@@ -13,6 +13,7 @@ workspacesRouter.use(requireAuth);
 
 const workspaceName = z.string().trim().min(2).max(80);
 const invitationRole = z.enum(["MEMBER", "VIEWER"]);
+const editableMemberRole = z.enum(["MAINTAINER", "MEMBER", "VIEWER"]);
 
 function managerWhere(workspaceId: string, userId: string) {
   return { id: workspaceId, OR: [{ ownerId: userId }, { members: { some: { userId, role: { in: [MemberRole.OWNER, MemberRole.MAINTAINER] } } } }] };
@@ -170,6 +171,77 @@ workspacesRouter.delete("/:workspaceId/invitations/:invitationId", async (reques
     response.status(204).end();
   } catch {
     response.status(503).json({ error: { code: "INVITATION_REVOKE_UNAVAILABLE", message: "Invitation could not be revoked." } });
+  }
+});
+
+workspacesRouter.patch("/:workspaceId/members/:userId", async (request, response) => {
+  const workspaceId = z.cuid().safeParse(request.params.workspaceId);
+  const userId = z.cuid().safeParse(request.params.userId);
+  const input = z.object({ role: editableMemberRole }).safeParse(request.body);
+  if (!workspaceId.success || !userId.success) {
+    response.status(404).json({ error: { code: "MEMBER_NOT_FOUND", message: "Workspace member not found." } });
+    return;
+  }
+  if (!input.success) {
+    response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Choose a supported workspace role." } });
+    return;
+  }
+  try {
+    const workspace = await prisma.workspace.findFirst({ where: managerWhere(workspaceId.data, request.authUser!.id), select: { id: true, ownerId: true } });
+    if (!workspace) {
+      response.status(404).json({ error: { code: "WORKSPACE_NOT_FOUND", message: "Workspace not found." } });
+      return;
+    }
+    if (userId.data === workspace.ownerId) {
+      response.status(409).json({ error: { code: "OWNER_ROLE_LOCKED", message: "The workspace owner role cannot be changed." } });
+      return;
+    }
+    if (input.data.role === "MAINTAINER" && request.authUser!.id !== workspace.ownerId) {
+      response.status(403).json({ error: { code: "ROLE_GRANT_FORBIDDEN", message: "Only the workspace owner can grant maintainer access." } });
+      return;
+    }
+    const member = await prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId: workspace.id, userId: userId.data } }, select: { userId: true } });
+    if (!member) {
+      response.status(404).json({ error: { code: "MEMBER_NOT_FOUND", message: "Workspace member not found." } });
+      return;
+    }
+    const updated = await prisma.workspaceMember.update({ where: { workspaceId_userId: { workspaceId: workspace.id, userId: member.userId } }, data: { role: input.data.role }, select: { workspaceId: true, userId: true, role: true, joinedAt: true } });
+    response.json({ data: { member: updated } });
+  } catch {
+    response.status(503).json({ error: { code: "MEMBER_UPDATE_UNAVAILABLE", message: "Workspace member role could not be updated." } });
+  }
+});
+
+workspacesRouter.delete("/:workspaceId/members/:userId", async (request, response) => {
+  const workspaceId = z.cuid().safeParse(request.params.workspaceId);
+  const userId = z.cuid().safeParse(request.params.userId);
+  if (!workspaceId.success || !userId.success) {
+    response.status(404).json({ error: { code: "MEMBER_NOT_FOUND", message: "Workspace member not found." } });
+    return;
+  }
+  try {
+    const workspace = await prisma.workspace.findFirst({ where: managerWhere(workspaceId.data, request.authUser!.id), select: { id: true, ownerId: true } });
+    if (!workspace) {
+      response.status(404).json({ error: { code: "WORKSPACE_NOT_FOUND", message: "Workspace not found." } });
+      return;
+    }
+    if (userId.data === workspace.ownerId) {
+      response.status(409).json({ error: { code: "OWNER_CANNOT_BE_REMOVED", message: "The workspace owner cannot be removed." } });
+      return;
+    }
+    const member = await prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId: workspace.id, userId: userId.data } }, select: { role: true } });
+    if (!member) {
+      response.status(404).json({ error: { code: "MEMBER_NOT_FOUND", message: "Workspace member not found." } });
+      return;
+    }
+    if (request.authUser!.id !== workspace.ownerId && member.role !== MemberRole.MEMBER && member.role !== MemberRole.VIEWER) {
+      response.status(403).json({ error: { code: "MEMBER_REMOVE_FORBIDDEN", message: "Maintainers cannot remove the owner or another maintainer." } });
+      return;
+    }
+    await prisma.workspaceMember.delete({ where: { workspaceId_userId: { workspaceId: workspace.id, userId: userId.data } } });
+    response.status(204).end();
+  } catch {
+    response.status(503).json({ error: { code: "MEMBER_REMOVE_UNAVAILABLE", message: "Workspace member could not be removed." } });
   }
 });
 
